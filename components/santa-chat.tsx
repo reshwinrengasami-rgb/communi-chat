@@ -172,9 +172,10 @@ function SantaConversation() {
       <form onSubmit={send} className="border-t border-white/10 bg-[#151620] p-4">
         <div className="mx-auto max-w-3xl">
           {error && <p role="alert" className="mb-2 text-sm text-rose-300">{error} {!loaded && <button type="button" onClick={reload} className="underline">Reload conversation</button>}</p>}
+          {!loaded && <p className="mb-2 text-xs text-slate-400">You can write a message, but sending is unavailable until your saved conversation loads.</p>}
           <div className="flex gap-2">
             <input aria-label="Message Santa" value={draft} onChange={(event) => setDraft(event.target.value)}
-              maxLength={500} disabled={busy || !loaded} placeholder="Write a message to Santa…"
+              maxLength={500} disabled={busy} placeholder="Write a message to Santa…"
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-emerald-400" />
             <button type="submit" disabled={busy || !loaded || !draft.trim()} aria-label="Send message"
               className="grid size-12 place-items-center rounded-xl bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-40">

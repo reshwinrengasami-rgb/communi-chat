@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { pipeline, type TextGenerationPipeline } from "@huggingface/transformers";
+import type { TextGenerationPipeline } from "@huggingface/transformers";
 import { connectToDatabase } from "@/lib/mongodb";
 import { isSavedSantaHistory, type SantaMessage } from "@/lib/santa-chat";
 import SantaConversation from "@/models/SantaConversation";
@@ -11,9 +11,11 @@ let busy = false;
 
 function getModel() {
   if (!model) {
-    model = pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
-      dtype: "q4",
-    }).catch((error: unknown) => {
+    model = import("@huggingface/transformers").then(({ pipeline }) =>
+      pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
+        dtype: "q4",
+      }),
+    ).catch((error: unknown) => {
       model = undefined;
       throw error;
     });
@@ -29,9 +31,6 @@ export async function GET() {
     const conversation = await SantaConversation.findOne({ userId }).lean();
     const messages: unknown = conversation ? conversation.messages : [];
     if (!isSavedSantaHistory(messages)) throw new Error("Invalid saved Santa conversation.");
-    void getModel().catch((error: unknown) => {
-      console.error("Could not prepare Santa model", error);
-    });
     return Response.json({ messages });
   } catch (error) {
     console.error("Could not load Santa conversation", error);
