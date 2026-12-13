@@ -48,6 +48,7 @@ import { peopleSearchTerm } from "@/lib/people-search";
 import { pollUnavailableReason } from "@/lib/poll-availability";
 import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
 import { FireworksBackground, FireworksButton, SantaLink } from "@/components/holiday-features";
+import { ConversationTools } from "@/components/conversation-tools";
 import {
   Channel,
   ChannelList as StreamChannelList,
@@ -2029,6 +2030,7 @@ function WorkspaceHeader({
         )}
       </div>
       <div className="communichat-header-actions flex min-w-0 flex-wrap justify-end items-center gap-0.5 sm:gap-1.5">
+        {channel?.id && <ConversationTools key={channel.cid} />}
         <AppearanceSettings />
         <div className={channel?.id ? "block" : "hidden"}>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
