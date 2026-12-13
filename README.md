@@ -39,6 +39,7 @@ The authenticated `/api/stream/token` route provisions the signed-in user in Str
 - User and settings Mongoose models, with idempotent profile synchronization
 - Server-issued Stream user tokens; the Stream secret is never sent to the browser
 - Real-time Stream messaging with channel lists, direct messages, group channels, media uploads, typing indicators, read receipts, threaded replies, and single-vote polls
+- A private Santa chat powered by a locally running Hugging Face model, with account-synced history
 - GIF search and sending through Stream's built-in `/giphy` command, with no separate Giphy API key
 - Stream Video calling overlay with microphone, camera, screen-share, and leave controls
 - Ringing call invitations that recipients can accept or decline, with adaptive incoming video
@@ -48,6 +49,10 @@ The authenticated `/api/stream/token` route provisions the signed-in user in Str
 - Responsive dashboard layout and dark theme
 
 Create a direct message or group channel from the **+** button in the conversation rail. Use the poll button beside the composer to create a poll with two to four options; polls must be enabled for the channel type and members need the `send-poll` permission in the Stream dashboard. The poll button explains when these settings are missing; reopen the conversation after changing them. Use the **GIF** button next to the composer to search and send a GIF (leave the search empty for a random GIF); Stream's Giphy command must be enabled for the channel type in the Stream dashboard. Call buttons invite members of the selected conversation; recipients can join or decline from the incoming call prompt. Each invite creates a new Stream call and sends the ring event with the call request. Video resolution is adaptive, so network conditions and camera hardware may result in a lower resolution. Stream's channel permissions and upload settings are managed in the Stream dashboard. For a production deployment, configure Clerk's allowed origins and Stream's production permissions.
+
+Open **Chat with Santa** in the conversation rail for a private AI conversation. It is separate from Stream chats and has no polls. The most recent 100 messages are saved to the signed-in account in MongoDB; use the trash button to delete them. The palette uses the same appearance settings as other chats. Santa uses the quantized `onnx-community/Qwen2.5-0.5B-Instruct` model locally on the application server, without a paid AI API. Opening the chat starts loading the model; the first time, Transformers.js downloads model files from Hugging Face. The server needs internet access, disk space and enough memory, and the first response can take several minutes. Later requests reuse the loaded model while that server process remains running. Serverless or resource-limited hosting may not be suitable. Only one Santa response per server process runs at a time; users can retry when it is busy. The model sees up to eight recent messages. It can produce inaccurate or inappropriate responses and is not moderated; avoid sharing private information.
+
+Santa appears each year from December 1 through December 30, according to the device's local date. On December 31 and January 1, regular conversations show fireworks and offer a button to send a New Year fireworks message. Santa's saved conversation remains in the account until deleted, even while the seasonal chat is hidden.
 
 The people picker searches registered profiles through an authenticated server
 endpoint after at least two characters of a username are entered. It

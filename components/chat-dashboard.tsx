@@ -47,6 +47,7 @@ import { joinIncomingCall } from "@/lib/join-incoming-call";
 import { peopleSearchTerm } from "@/lib/people-search";
 import { pollUnavailableReason } from "@/lib/poll-availability";
 import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
+import { FireworksBackground, FireworksButton, SantaLink } from "@/components/holiday-features";
 import {
   Channel,
   ChannelList as StreamChannelList,
@@ -1345,6 +1346,7 @@ function ChannelRail({
       </div>
 
       <div className="border-b border-white/[0.06] p-3">
+        <SantaLink />
         <label         className="flex items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2 text-xs text-slate-500 focus-within:border-emerald-300/40">
           <Search size={14} />
           <input
@@ -1766,15 +1768,17 @@ function ChatWindow({
               theme={theme}
               onToggleTheme={onToggleTheme}
             />
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="relative min-h-0 flex-1 overflow-hidden">
               <MessageList />
+              <FireworksBackground />
             </div>
             <div className="flex items-end gap-2 border-t border-white/[0.06] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
               <div className="min-w-0 flex-1">
                 <MessageComposer focus />
               </div>
-              <PollButton key={channel?.cid} />
-              <GifButton key={channel?.cid} />
+              <PollButton key={`poll-${channel?.cid ?? ""}`} />
+              <GifButton key={`gif-${channel?.cid ?? ""}`} />
+              <FireworksButton key={`fireworks-${channel?.cid ?? ""}`} />
             </div>
           </AppearanceProvider>
         </Window>
