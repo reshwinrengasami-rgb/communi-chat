@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { useChannelStateContext } from "stream-chat-react";
 import { holidayForDate, type Holiday } from "@/lib/holiday";
@@ -21,17 +20,6 @@ function getHoliday(): Holiday {
 
 export function useHoliday(): Holiday | "loading" {
   return useSyncExternalStore(subscribeToHoliday, getHoliday, () => "loading" as const);
-}
-
-export function SantaLink() {
-  const holiday = useHoliday();
-  if (holiday !== "christmas") return null;
-  return (
-    <Link href="/santa" className="mb-3 flex items-center gap-3 rounded-xl border border-red-300/20 bg-red-950/30 px-3 py-3 text-sm text-white transition hover:bg-red-900/40">
-      <span aria-hidden="true" className="text-xl">🎅</span>
-      <span><span className="block font-semibold">Chat with Santa</span><span className="block text-xs text-slate-400">Your private Christmas chat</span></span>
-    </Link>
-  );
 }
 
 export function FireworksBackground() {

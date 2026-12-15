@@ -16,6 +16,8 @@ import {
   Camera,
   ChevronDown,
   Film,
+  Gamepad2,
+  Gift,
   Hash,
   Headphones,
   MessageCircle,
@@ -29,6 +31,7 @@ import {
   Smile,
   Sun,
   Moon,
+  Pencil,
   Users,
   Video,
   X,
@@ -47,8 +50,11 @@ import { joinIncomingCall } from "@/lib/join-incoming-call";
 import { peopleSearchTerm } from "@/lib/people-search";
 import { pollUnavailableReason } from "@/lib/poll-availability";
 import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
-import { FireworksBackground, FireworksButton, SantaLink } from "@/components/holiday-features";
+import { FireworksBackground, FireworksButton } from "@/components/holiday-features";
 import { ConversationTools } from "@/components/conversation-tools";
+import { SnowballGame } from "@/components/snowball-game";
+import { SecretSantaPanel } from "@/components/secret-santa";
+import { DrawingRelay } from "@/components/drawing-relay";
 import {
   Channel,
   ChannelList as StreamChannelList,
@@ -1347,7 +1353,6 @@ function ChannelRail({
       </div>
 
       <div className="border-b border-white/[0.06] p-3">
-        <SantaLink />
         <label         className="flex items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2 text-xs text-slate-500 focus-within:border-emerald-300/40">
           <Search size={14} />
           <input
@@ -1753,6 +1758,12 @@ function ChatWindow({
   onToggleTheme: () => void;
 }) {
   const { channel, client } = useChatContext();
+  const [groupPanel, setGroupPanel] = useState<{ cid: string; kind: "snowball" | "secret-santa" | "drawing" } | null>(null);
+  const activePanel = channel?.cid && groupPanel?.cid === channel.cid && isGroupChannel(channel) ? groupPanel.kind : null;
+  const togglePanel = (kind: "snowball" | "secret-santa" | "drawing") => {
+    if (!channel?.cid) return;
+    setGroupPanel(activePanel === kind ? null : { cid: channel.cid, kind });
+  };
 
   return (
     <main
@@ -1768,18 +1779,31 @@ function ChatWindow({
               videoClient={videoClient}
               theme={theme}
               onToggleTheme={onToggleTheme}
+              onToggleSnowball={() => togglePanel("snowball")}
+              snowballOpen={activePanel === "snowball"}
+              onToggleSecretSanta={() => togglePanel("secret-santa")}
+              secretSantaOpen={activePanel === "secret-santa"}
+              onToggleDrawing={() => togglePanel("drawing")}
+              drawingOpen={activePanel === "drawing"}
             />
-            <div className="relative min-h-0 flex-1 overflow-hidden">
-              <MessageList />
-              <FireworksBackground />
-            </div>
-            <div className="flex items-end gap-2 border-t border-white/[0.06] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
-              <div className="min-w-0 flex-1">
-                <MessageComposer focus />
+            <div className={`flex min-h-0 flex-1 ${activePanel ? "flex-col lg:flex-row" : "flex-col"}`}>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="relative min-h-0 flex-1 overflow-hidden">
+                  <MessageList />
+                  <FireworksBackground />
+                </div>
+                <div className="flex items-end gap-2 border-t border-white/[0.06] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
+                  <div className="min-w-0 flex-1">
+                    <MessageComposer focus />
+                  </div>
+                  <PollButton key={`poll-${channel?.cid ?? ""}`} />
+                  <GifButton key={`gif-${channel?.cid ?? ""}`} />
+                  <FireworksButton key={`fireworks-${channel?.cid ?? ""}`} />
+                </div>
               </div>
-              <PollButton key={`poll-${channel?.cid ?? ""}`} />
-              <GifButton key={`gif-${channel?.cid ?? ""}`} />
-              <FireworksButton key={`fireworks-${channel?.cid ?? ""}`} />
+              {activePanel === "snowball" && channel?.id && <SnowballGame key={channel.cid} />}
+              {activePanel === "secret-santa" && channel?.id && <SecretSantaPanel key={channel.cid} channelId={channel.id} />}
+              {activePanel === "drawing" && channel?.id && <DrawingRelay key={channel.cid} channelId={channel.id} />}
             </div>
           </AppearanceProvider>
         </Window>
@@ -1794,11 +1818,23 @@ function WorkspaceHeader({
   videoClient,
   theme,
   onToggleTheme,
+  onToggleSnowball,
+  snowballOpen,
+  onToggleSecretSanta,
+  secretSantaOpen,
+  onToggleDrawing,
+  drawingOpen,
 }: {
   onStartCall: (call: Call, warning?: string) => void;
   videoClient: StreamVideoClient;
   theme: ColorTheme;
   onToggleTheme: () => void;
+  onToggleSnowball: () => void;
+  snowballOpen: boolean;
+  onToggleSecretSanta: () => void;
+  secretSantaOpen: boolean;
+  onToggleDrawing: () => void;
+  drawingOpen: boolean;
 }) {
   const { channel, client, setActiveChannel } = useChatContext();
   const [startingCall, setStartingCall] = useState(false);
@@ -2030,6 +2066,15 @@ function WorkspaceHeader({
         )}
       </div>
       <div className="communichat-header-actions flex min-w-0 flex-wrap justify-end items-center gap-0.5 sm:gap-1.5">
+        {isGroup && <button type="button" aria-label={secretSantaOpen ? "Close Secret Santa" : "Open Secret Santa"}
+          title={secretSantaOpen ? "Close Secret Santa" : "Open Secret Santa"} onClick={onToggleSecretSanta}
+          className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"><Gift size={20} /></button>}
+        {isGroup && <button type="button" aria-label={snowballOpen ? "Close snowball game" : "Open snowball game"}
+          title={snowballOpen ? "Close snowball game" : "Open snowball game"} onClick={onToggleSnowball}
+          className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"><Gamepad2 size={20} /></button>}
+        {isGroup && <button type="button" aria-label={drawingOpen ? "Close drawing telephone" : "Open drawing telephone"}
+          title={drawingOpen ? "Close drawing telephone" : "Open drawing telephone"} onClick={onToggleDrawing}
+          className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"><Pencil size={20} /></button>}
         {channel?.id && <ConversationTools key={channel.cid} />}
         <AppearanceSettings />
         <div className={channel?.id ? "block" : "hidden"}>

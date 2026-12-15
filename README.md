@@ -39,12 +39,13 @@ The authenticated `/api/stream/token` route provisions the signed-in user in Str
 - User and settings Mongoose models, with idempotent profile synchronization
 - Server-issued Stream user tokens; the Stream secret is never sent to the browser
 - Real-time Stream messaging with channel lists, direct messages, group channels, media uploads, typing indicators, read receipts, threaded replies, and single-vote polls
-- A private Santa chat powered by a locally running Hugging Face model, with account-synced history
+- A group Secret Santa exchange with private assignments and wish lists
 - GIF search and sending through Stream's built-in `/giphy` command, with no separate Giphy API key
 - Stream Video calling overlay with microphone, camera, screen-share, and leave controls
 - Ringing call invitations that recipients can accept or decline, with adaptive incoming video
 - A public landing page and responsive call prompts, including a full-screen incoming-call prompt on mobile
 - Browser push notifications for messages and incoming calls and an optional in-page ringtone
+- A solo snowball game with bots and an optional real-time group drawing-telephone game
 - Recipients who open Communichat while a call is still active can find and join that call
 - Responsive dashboard layout and dark theme
 
@@ -52,11 +53,15 @@ Create a direct message or group channel from the **+** button in the conversati
 
 Use the message actions to edit or delete your messages, add reactions, or pin messages when Stream permissions allow. The conversation header has message search and a pinned-message list; each shows up to 25 results and can jump to a message. Search requires message search to be enabled for the Stream channel type.
 
-Open **Chat with Santa** in the conversation rail for a private AI conversation. It is separate from Stream chats and has no polls. The most recent 100 messages are saved to the signed-in account in MongoDB; use the trash button to delete them. The palette uses the same appearance settings as other chats. Santa uses the quantized `onnx-community/Qwen2.5-0.5B-Instruct` model locally on the application server, without a paid AI API. The model loads when the first message is sent; the first time, Transformers.js downloads model files from Hugging Face. The server needs internet access, disk space and enough memory, and the first response can take several minutes. Later requests reuse the loaded model while that server process remains running. Serverless or resource-limited hosting may not be suitable. Only one Santa response per server process runs at a time; users can retry when it is busy. The model sees up to eight recent messages. It can produce inaccurate or inappropriate responses and is not moderated; avoid sharing private information.
+On December 31 and January 1, regular conversations show fireworks and offer a button to send a New Year fireworks message.
 
-If saved history cannot load, you can still draft a message, but sending stays disabled until you reload the conversation successfully.
+### Secret Santa
 
-Santa appears each year from December 1 through December 30, according to the device's local date. On December 31 and January 1, regular conversations show fireworks and offer a button to send a New Year fireworks message. Santa's saved conversation remains in the account until deleted, even while the seasonal chat is hidden.
+In a group conversation, open the gift button and start an exchange. Each participant joins with a first and last name and exactly five wishes; each wish can have an optional picture. Pictures are resized before upload. The organizer can remove participants and draw names once at least two people join, after which joining and editing close. Everyone gets a different recipient and can see only their own recipient and wish list in the app. Each giver buys one gift. The organizer can announce all recipient names together at the meetup; the app displays them to the group and attempts to post them in chat without revealing givers. With only two participants, assignments are naturally easy to infer.
+
+Each group has one persistent exchange, limited to 20 participants; there is no reset or second exchange in the current version. Exchange details are stored in MongoDB, and group membership is checked on access. Database administrators can access the stored data.
+
+The old AI Santa chat has been removed. Its saved histories are **not** automatically deleted. After deploying this version so no old server can write new histories, back up the intended database if needed and explicitly select its `MONGODB_URI` in the environment. Then run `node scripts\delete-santa-history.mjs --confirm-delete-all-santa-history` once for that database. For a local `.env.local`, use `node --env-file=.env.local scripts\delete-santa-history.mjs --confirm-delete-all-santa-history`. This permanently deletes every old AI Santa conversation in the selected database and prints the number deleted; it does not delete Secret Santa exchanges. Run it separately for each database that needs cleanup.
 
 The people picker searches registered profiles through an authenticated server
 endpoint after at least two characters of a username are entered. It
@@ -101,6 +106,16 @@ Audio calls start with the camera off; participants can turn it on explicitly.
 Calls request microphone access on joining. If access or audio playback is
 blocked, follow the message in the call and check browser or device permissions.
 Network conditions can still affect call quality.
+
+### Snowball arena
+
+In a group conversation, open Snowball Arena with the gamepad button and start a 90-second round against four computer-controlled bots. Use arrow keys or WASD, or the movement buttons, and click or tap the arena to throw. This is a solo game running in your browser: it doesn't require the game server, and scores reset each round.
+
+### Drawing telephone
+
+Open the pencil button in a group conversation. Three to eight members write phrases, then alternate drawing and guessing in 90-second rounds. Each player sees only the preceding clue until all chains are revealed. A missed round is left blank. Closing the panel cancels an active game; if a connection is lost, the other players detect it after approximately 45 seconds. Only one tab per account can play in a group.
+
+The game uses the existing Next.js app, Clerk, Stream credentials, and MongoDB; no separate game server or new API key is needed. The app checks group membership on every request and polls approximately every five seconds, so updates may take a few seconds. Drawings are limited to 64 KiB each. Game state is stored in MongoDB and reset when everyone leaves. MongoDB TTL indexes remove room records approximately two hours after the last game change and presence records approximately two hours after the last heartbeat. Database administrators can access stored drawings and guesses. MongoDB TTL deletion is not immediate, and the hosting environment must allow Mongoose to create indexes. Polling and membership checks consume database and Stream API requests; heavy simultaneous usage may reach service limits.
 
 ### Browser push setup
 
