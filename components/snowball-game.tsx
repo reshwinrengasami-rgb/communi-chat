@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  SOLO_PLAYER_ID, createSoloGame, gameSnapshot, movePlayer, startGame, throwSnowball,
+  SOLO_PLAYER_ID, createSoloGame, gameSnapshot, movePlayer, movePlayerTo, startGame, throwSnowball,
   tickGame, updateSoloBots, type SnowballGameState, type SnowballSnapshot,
 } from "@/lib/snowball-game.mjs";
 
@@ -66,12 +66,20 @@ export function SnowballGame() {
   const inRound = Boolean(state?.active);
   const bestScore = Math.max(0, ...(state?.players.map((player) => player.score) ?? []));
   const winners = state?.players.filter((player) => player.score === bestScore).map((player) => player.name) ?? [];
+  function throwAtNearest() {
+    const game = gameRef.current;
+    const self = game?.players.get(SOLO_PLAYER_ID);
+    if (!game || !self) return;
+    const target = [...game.players.values()].filter((player) => player.id !== SOLO_PLAYER_ID)
+      .sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y))[0];
+    if (target) throwSnowball(game, SOLO_PLAYER_ID, target, Date.now());
+  }
   return (
     <section aria-label="Snowball game" className="flex min-h-0 min-w-0 flex-[2] flex-col gap-2 overflow-auto border-t border-white/10 bg-[#102338] p-3 lg:border-l lg:border-t-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Snowball arena</h2>
-          <p className="text-xs text-slate-300">Play against bots. Move with arrows or WASD; tap the arena or press Enter to throw.</p>
+          <p className="text-xs text-slate-300">Tap empty snow to move, or use arrows or WASD. Tap a bot or use Throw to shoot.</p>
         </div>
         <button type="button" disabled={!state || inRound}
           onClick={() => {
@@ -86,31 +94,35 @@ export function SnowballGame() {
       </div>
       {state?.active && <p className="text-xs text-slate-200">Time remaining: {state.secondsRemaining}s</p>}
       {state?.startedAt && !state.active && winners.length > 0 && <p className="text-xs text-slate-200">Round finished. {winners.length > 1 ? "Tied" : "Winner"}: {winners.join(", ")}.</p>}
-      <div role="application" aria-label="Snowball arena. Tap to throw." tabIndex={0}
+      <div role="application" aria-label="Snowball arena. Tap empty snow to move; tap a bot to throw." tabIndex={0}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
+          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
-          const self = state?.players.find((player) => player.id === SOLO_PLAYER_ID);
-          if (!self) return;
-          const target = state?.players.filter((player) => player.id !== SOLO_PLAYER_ID)
-            .sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y))[0];
-          if (target && gameRef.current) throwSnowball(gameRef.current, SOLO_PLAYER_ID, target, Date.now());
+          throwAtNearest();
         }}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          if (gameRef.current) throwSnowball(gameRef.current, SOLO_PLAYER_ID, {
+          if (gameRef.current) movePlayerTo(gameRef.current, SOLO_PLAYER_ID, {
             x: (event.clientX - rect.left) / rect.width * 1000,
             y: (event.clientY - rect.top) / rect.height * 600,
           }, Date.now());
         }}
         className="relative min-h-40 flex-1 overflow-hidden rounded-xl border border-sky-200/30 bg-sky-100 touch-manipulation">
-        {state?.players.map((player) => <div key={player.id} title={player.name}
-          className={`absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-sm ${player.id === SOLO_PLAYER_ID ? "bg-emerald-700" : "bg-red-700"}`}
+        {state?.players.map((player) => <button key={player.id} type="button" title={player.id === SOLO_PLAYER_ID ? "You" : `Throw at ${player.name}`}
+          aria-label={player.id === SOLO_PLAYER_ID ? "You" : `Throw at ${player.name}`}
+          disabled={!inRound || player.id === SOLO_PLAYER_ID}
+          onClick={(event) => {
+            event.stopPropagation();
+            const game = gameRef.current;
+            const target = game?.players.get(player.id);
+            if (game && target) throwSnowball(game, SOLO_PLAYER_ID, target, Date.now());
+          }}
+          className={`absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-sm ${player.id === SOLO_PLAYER_ID ? "bg-emerald-700" : "bg-red-700"} ${player.shielded ? "ring-4 ring-yellow-400" : ""}`}
           style={{ left: `${player.x / 10}%`, top: `${player.y / 6}%` }}>
           🧣<span className="absolute top-full whitespace-nowrap rounded bg-slate-900 px-1 text-[10px] text-white">{player.name}</span>
-        </div>)}
+        </button>)}
         {state?.snowballs.map((ball) => <div key={ball.id} aria-hidden="true"
-          className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow"
+          className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-600 bg-white shadow"
           style={{ left: `${ball.x / 10}%`, top: `${ball.y / 6}%` }} />)}
       </div>
       <div aria-label="Movement controls" className="flex justify-center gap-2">
@@ -120,6 +132,8 @@ export function SnowballGame() {
             onPointerUp={() => move(0, 0)} onPointerCancel={() => move(0, 0)}
             className="touch-none rounded-lg bg-white/10 px-3 py-2 text-xs">{direction.label}</button>)}
       </div>
+      <button type="button" disabled={!inRound} onClick={throwAtNearest}
+        className="self-center rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium disabled:opacity-40">Throw at nearest bot</button>
       <p className="text-xs text-slate-400">This is a solo game against four bots. Your game runs in this browser; scores reset each round.</p>
     </section>
   );

@@ -19,6 +19,12 @@ type RelayState = {
   revision: number;
 };
 
+class DrawingRequestError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
 function isStep(value: unknown): value is Step {
   if (!value || typeof value !== "object" || !("author" in value) || typeof value.author !== "string" ||
       !("kind" in value) || (value.kind !== "text" && value.kind !== "drawing") ||
@@ -164,6 +170,7 @@ export function DrawingRelay({ channelId }: { channelId: string }) {
     let timer: number | undefined;
     let latestRevision = -1;
     let latestGameId = "";
+    let generation = 0;
     window.clearTimeout(leaveTimer.current);
     if (!sessionRef.current) sessionRef.current = crypto.randomUUID();
     const sessionId = sessionRef.current;
@@ -171,6 +178,7 @@ export function DrawingRelay({ channelId }: { channelId: string }) {
     const controller = new AbortController();
 
     async function request(body: Record<string, unknown>) {
+      const requestGeneration = generation;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -178,17 +186,22 @@ export function DrawingRelay({ channelId }: { channelId: string }) {
         cache: "no-store",
         signal: controller.signal,
       });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(`Could not connect to Drawing Telephone (HTTP ${response.status}).`);
+      }
       const data: unknown = await response.json();
       if (!response.ok) {
-        throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string"
-          ? data.error : "Could not update the game.");
+        const message = data && typeof data === "object" && "error" in data && typeof data.error === "string"
+          ? data.error : "Could not update the game.";
+        const code = data && typeof data === "object" && "code" in data && typeof data.code === "string" ? data.code : undefined;
+        throw new DrawingRequestError(message, code);
       }
       if (data && typeof data === "object" && "unchanged" in data && data.unchanged === true &&
           "revision" in data && typeof data.revision === "number" &&
           "gameId" in data && typeof data.gameId === "string" &&
           "secondsRemaining" in data && typeof data.secondsRemaining === "number") {
         const { revision, gameId, secondsRemaining } = data;
-        if (active && revision === latestRevision && gameId === latestGameId) {
+        if (active && requestGeneration === generation && revision === latestRevision && gameId === latestGameId) {
           setState((current) => current && current.revision === revision && current.gameId === gameId
             ? { ...current, secondsRemaining } : current);
         }
@@ -197,7 +210,7 @@ export function DrawingRelay({ channelId }: { channelId: string }) {
       if (!data || typeof data !== "object" || !("state" in data) || !isRelayState(data.state)) {
         throw new Error("The game returned invalid data.");
       }
-      if (active && data.state.revision >= latestRevision) {
+      if (active && requestGeneration === generation && data.state.revision >= latestRevision) {
         latestRevision = data.state.revision;
         latestGameId = data.state.gameId;
         setState(data.state);
@@ -214,6 +227,12 @@ export function DrawingRelay({ channelId }: { channelId: string }) {
         if (active) { setConnected(true); setError(""); }
       } catch (cause) {
         if (active) {
+          if (cause instanceof DrawingRequestError && cause.code === "SESSION_EXPIRED") {
+            joined = false;
+            latestRevision = -1;
+            latestGameId = "";
+            generation++;
+          }
           console.error("Could not refresh drawing game", cause);
           setConnected(false);
           setError(cause instanceof Error ? cause.message : "Could not connect to the game.");

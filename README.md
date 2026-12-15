@@ -109,7 +109,7 @@ Network conditions can still affect call quality.
 
 ### Snowball arena
 
-In a group conversation, open Snowball Arena with the gamepad button and start a 90-second round against four computer-controlled bots. Use arrow keys or WASD, or the movement buttons, and click or tap the arena to throw. This is a solo game running in your browser: it doesn't require the game server, and scores reset each round.
+In a group conversation, open Snowball Arena with the gamepad button and start a 90-second round against four computer-controlled bots. Click or tap empty snow to move, or use arrow keys, WASD, or the movement buttons. Click or tap a bot to throw at it, or use the button to throw at the nearest bot. After a hit, players briefly get a yellow-ringed shield. This is a solo game running in your browser: it doesn't require the game server, and scores reset each round.
 
 ### Drawing telephone
 

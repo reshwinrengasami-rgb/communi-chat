@@ -101,16 +101,16 @@ export async function POST(request: Request, context: Context) {
       if (!removed.deletedCount) return respond({ state: null });
     } else {
       const heartbeat = await DrawingPresence.updateOne({ _id: presenceId, sessionId }, { $set: { lastSeen: new Date(now) } });
-      if (!heartbeat.matchedCount) return respond({ error: "Your game session expired. Close and reopen the game." }, 409);
+      if (!heartbeat.matchedCount) return respond({ error: "Your game session expired. Reconnecting…", code: "SESSION_EXPIRED" }, 409);
     }
 
     for (let attempt = 0; attempt < 12; attempt++) {
       let room = await DrawingRoom.findById(channelId).lean();
       if (!room) {
-        if (body.action !== "join") return respond({ error: "The game ended. Close and reopen the game." }, 409);
+        if (body.action !== "join") return respond({ error: "The game ended. Reconnecting…", code: "SESSION_EXPIRED" }, 409);
         try {
           await DrawingRoom.create({
-            _id: channelId, revision: 0, gameId: "", game: toStored(createRelay()),
+            _id: channelId, revision: 0, gameId: randomUUID(), game: toStored(createRelay()),
             notice: "", expiresAt: new Date(now + 2 * 60 * 60 * 1000),
           });
         } catch (error) {
@@ -132,12 +132,12 @@ export async function POST(request: Request, context: Context) {
           if (leaveRelay(game, id)) notice = "A player left or disconnected. The game was canceled.";
           changed = true;
         }
-        if (game.players.size === 0 && body.action !== "join") {
-          game = createRelay();
-          gameId = "";
-          notice = "";
-          changed = true;
-        }
+      }
+      if (game.players.size === 0 && body.action !== "join") {
+        game = createRelay();
+        gameId = randomUUID();
+        notice = "";
+        changed = true;
       }
       if (expireRelay(game, now)) changed = true;
 
@@ -148,7 +148,7 @@ export async function POST(request: Request, context: Context) {
             changed = true;
           }
         } else if (body.action !== "leave") {
-          if (!game.players.has(userId)) throw new Error("You are no longer in this game. Close and reopen it.");
+          if (!game.players.has(userId)) return respond({ error: "Your game session expired. Reconnecting…", code: "SESSION_EXPIRED" }, 409);
           if (body.action === "start") {
             startRelay(game, now);
             gameId = randomUUID();
