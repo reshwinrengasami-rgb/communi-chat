@@ -385,8 +385,12 @@ input {
   font-size: 1rem;
 }
 
-/* Same size as the Conversations label above it. */
+/* Same look as the Conversations label above it. */
 .str-chat__channel-list .str-chat__channel-list__header .str-chat__channel-list__header__title {
+  font-family: inherit;
   font-size: 10px;
+  font-weight: 600;
   line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
