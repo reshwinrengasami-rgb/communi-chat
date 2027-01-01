@@ -15,10 +15,10 @@ import {
   Camera,
   ChevronDown,
   Hash,
-  Headphones,
   MessageCircle,
   Image as ImageIcon,
   Plus,
+  Headphones,
   Phone,
   PhoneOff,
   Search,
@@ -2043,7 +2043,7 @@ function WorkspaceHeader({
           onClick={() => void startCall(false)}
           className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
         >
-          <Headphones size={22} />
+          <Phone size={22} />
         </button>
         <button
           aria-label="Start video call"
