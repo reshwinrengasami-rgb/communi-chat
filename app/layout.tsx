@@ -8,7 +8,12 @@ export const metadata: Metadata = {
     "Message your people, start a call, and join while it is still live with Communichat.",
   icons: {
     icon: "/communichat-logo.png",
-    apple: "/communichat-logo.png",
+    apple: "/app-icon-180.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "CommuniChat",
+    statusBarStyle: "black",
   },
 };
 
