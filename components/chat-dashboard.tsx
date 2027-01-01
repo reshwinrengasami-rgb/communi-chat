@@ -1925,7 +1925,10 @@ function WorkspaceHeader({
           custom: { audioOnly: !videoEnabled },
           settings_override: {
             ring: ringSettings,
-            ...(!videoEnabled ? { video: { camera_default_on: false } } : {}),
+            ...(!videoEnabled ? { video: {
+              camera_default_on: false,
+              target_resolution: { width: 640, height: 480 },
+            } } : {}),
           },
           members: Object.keys(channel.state.members).map((id) => ({
             user_id: id,
