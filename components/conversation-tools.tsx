@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { MoreVertical, Pin, Search, X } from "lucide-react";
 import type { MessageResponse } from "stream-chat";
 import { useChannelActionContext, useChannelStateContext } from "stream-chat-react";
+import { useClickAway } from "@/lib/use-click-away";
 
 export function ConversationTools() {
   const { channel } = useChannelStateContext();
@@ -16,6 +17,11 @@ export function ConversationTools() {
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
   const requestId = useRef(0);
+  const menuRef = useClickAway(menuOpen || mode !== null, () => {
+    requestId.current += 1;
+    setMenuOpen(false);
+    setMode(null);
+  });
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,7 +79,7 @@ export function ConversationTools() {
   }
 
   return (
-    <div className="relative flex items-center">
+    <div ref={menuRef} className="relative flex items-center">
       <button
         type="button"
         aria-label="More options for this chat"

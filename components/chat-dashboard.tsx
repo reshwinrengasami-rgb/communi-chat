@@ -51,6 +51,7 @@ import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/com
 import { FireworksBackground } from "@/components/holiday-features";
 import { gifAction } from "@/components/gif-action";
 import { InvitePerson } from "@/components/invite-person";
+import { useClickAway } from "@/lib/use-click-away";
 import { ConversationTools } from "@/components/conversation-tools";
 import {
   Channel,
@@ -1782,6 +1783,7 @@ function WorkspaceHeader({
     channelId: string;
   } | null>(null);
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
+  const groupSettingsRef = useClickAway(groupSettingsOpen, () => setGroupSettingsOpen(false));
   const [renameName, setRenameName] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -2012,7 +2014,7 @@ function WorkspaceHeader({
       <div className="communichat-header-actions flex min-w-0 flex-wrap justify-end items-center gap-0.5 sm:gap-1.5">
         {channel?.id && <ConversationTools key={channel.cid} />}
         {isGroup && isGroupAdmin && (
-          <div className="relative">
+          <div ref={groupSettingsRef} className="relative">
             <button
               type="button"
               aria-label="Group settings"
@@ -3298,8 +3300,10 @@ function CameraEffectMenu<T extends string>({
   options: Array<{ value: T; label: string; preview?: string }>;
   menuSurface: string;
 }) {
+  const menuRef = useClickAway(open, onToggle);
+
   return (
-    <div className="relative flex flex-col items-center gap-1">
+    <div ref={menuRef} className="relative flex flex-col items-center gap-1">
       {open && (
         <div
           role="group"

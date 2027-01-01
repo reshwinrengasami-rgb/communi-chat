@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useClickAway } from "@/lib/use-click-away";
 
 let callAudioContext: AudioContext | null = null;
 let callSoundEnabled = true;
@@ -423,6 +424,7 @@ export function CallSoundToggle() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const android = settingsOpen ? androidSounds() : null;
+  const settingsRef = useClickAway(settingsOpen, () => setSettingsOpen(false));
 
   async function selectTone(tone: string) {
     setError("");
@@ -528,7 +530,7 @@ export function CallSoundToggle() {
   }
 
   return (
-    <div className="relative flex items-center gap-1">
+    <div ref={settingsRef} className="relative flex items-center gap-1">
       <button
         type="button"
         aria-label={enabled ? "Mute incoming call sound" : "Enable incoming call sound"}
@@ -647,6 +649,10 @@ export function CallNotificationsToggle() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [testing, setTesting] = useState(false);
+  const noticeRef = useClickAway(Boolean(error || message), () => {
+    setError("");
+    setMessage("");
+  });
 
   useEffect(() => {
     let active = true;
@@ -899,7 +905,7 @@ export function CallNotificationsToggle() {
   }
 
   return (
-    <div className="relative">
+    <div ref={noticeRef} className="relative">
       <button
         type="button"
         aria-label={
