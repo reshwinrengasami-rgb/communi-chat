@@ -50,6 +50,7 @@ import { peopleSearchTerm } from "@/lib/people-search";
 import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
 import { gifAction } from "@/components/gif-action";
+import { chatImageSize } from "@/lib/chat-image-size";
 import { InvitePerson } from "@/components/invite-person";
 import { useClickAway } from "@/lib/use-click-away";
 import { ConversationTools } from "@/components/conversation-tools";
@@ -1740,7 +1741,7 @@ function ChatWindow({
         channel?.id ? "flex" : "hidden md:flex"
       } relative min-w-0 flex-1 flex-col`}
     >
-      <Channel>
+      <Channel imageAttachmentSizeHandler={chatImageSize}>
         <Window>
           <AppearanceSurface>
             <WorkspaceHeader
