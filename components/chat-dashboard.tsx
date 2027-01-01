@@ -1771,6 +1771,21 @@ function ChatWindow({
   );
 }
 
+function ContactPicture({ image, name }: { image?: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!image || failed) {
+    return (
+      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-700 text-sm font-semibold text-white">
+        {name.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={image} alt="" onError={() => setFailed(true)} className="size-8 shrink-0 rounded-full object-cover" />
+  );
+}
+
 function WorkspaceHeader({
   onStartCall,
   videoClient,
@@ -1871,6 +1886,7 @@ function WorkspaceHeader({
     : null;
 
   const channelName = getChannelDisplayName(channel, client.userID);
+  const contact = isGroup ? undefined : otherMembers[0]?.user;
   const hasGroupAccess = groupAccess?.channelId === channel?.id;
   const creatorId = hasGroupAccess
     ? groupAccess?.creatorId ?? undefined
@@ -1983,10 +1999,10 @@ function WorkspaceHeader({
           >
             <ArrowLeft size={22} />
           </button>
-          {channel?.data?.name ? (
-            <Hash size={20} className="shrink-0 text-emerald-500" />
+          {contact ? (
+            <ContactPicture key={contact.image} image={contact.image} name={channelName} />
           ) : (
-            <MessageCircle size={20} className="shrink-0 text-emerald-500" />
+            channel?.id && <Hash size={20} className="shrink-0 text-emerald-500" />
           )}
           <h1 className="truncate text-sm font-semibold">{channelName}</h1>
         </div>
@@ -2002,7 +2018,9 @@ function WorkspaceHeader({
           presence && (
             <div
               key={presenceRevision}
-              className="mt-1.5 flex items-center gap-1.5 pl-6 text-[11px] text-slate-500"
+              className={`flex items-center gap-1.5 text-[11px] text-slate-500 ${
+                contact ? "pl-[5.5rem] md:pl-10" : "mt-1.5 pl-6"
+              }`}
             >
               <span
                 className={`size-1.5 rounded-full ${
@@ -2074,7 +2092,7 @@ function WorkspaceHeader({
           </div>
         )}
         {channel?.id && <ConversationTools key={channel.cid} />}
-        <div className="ml-1 lg:hidden">
+        <div className="ml-1 hidden md:block lg:hidden">
           <UserButton />
         </div>
       </div>
