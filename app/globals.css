@@ -384,3 +384,9 @@ input {
   height: 3rem;
   font-size: 1rem;
 }
+
+/* Same size as the Conversations label above it. */
+.str-chat__channel-list .str-chat__channel-list__header .str-chat__channel-list__header__title {
+  font-size: 10px;
+  line-height: 1.5;
+}

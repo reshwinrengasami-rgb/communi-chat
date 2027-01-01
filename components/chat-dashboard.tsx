@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   Activity,
   Camera,
-  ChevronDown,
   Hash,
   MessageCircle,
   Image as ImageIcon,
@@ -1289,7 +1288,7 @@ function ChannelRail({
     >
       <div className="flex h-[76px] items-center justify-between border-b border-white/[0.07] px-5">
         <div>
-          <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <div className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             <Image
               src="/communichat-logo.png"
               alt=""
@@ -2013,7 +2012,24 @@ function WorkspaceHeader({
         )}
       </div>
       <div className="communichat-header-actions flex min-w-0 flex-wrap justify-end items-center gap-0.5 sm:gap-1.5">
-        {channel?.id && <ConversationTools key={channel.cid} />}
+        <button
+          aria-label="Start audio call"
+          title="Request an audio call"
+          disabled={!channel?.id || startingCall}
+          onClick={() => void startCall(false)}
+          className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+        >
+          <Phone size={22} />
+        </button>
+        <button
+          aria-label="Start video call"
+          title={startingCall ? "Requesting call…" : "Request a video call"}
+          disabled={!channel?.id || startingCall}
+          onClick={() => void startCall(true)}
+          className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+        >
+          <Video size={22} />
+        </button>
         {isGroup && isGroupAdmin && (
           <div ref={groupSettingsRef} className="relative">
             <button
@@ -2023,10 +2039,9 @@ function WorkspaceHeader({
               aria-expanded={groupSettingsOpen}
               title="Group settings"
               onClick={() => setGroupSettingsOpen((open) => !open)}
-              className="flex h-10 items-center gap-1 rounded-lg px-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
+              className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
             >
               <Settings size={22} />
-              <ChevronDown size={16} />
             </button>
             {groupSettingsOpen && (
               <div
@@ -2055,24 +2070,7 @@ function WorkspaceHeader({
             )}
           </div>
         )}
-        <button
-          aria-label="Start audio call"
-          title="Request an audio call"
-          disabled={!channel?.id || startingCall}
-          onClick={() => void startCall(false)}
-          className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
-        >
-          <Phone size={22} />
-        </button>
-        <button
-          aria-label="Start video call"
-          title={startingCall ? "Requesting call…" : "Request a video call"}
-          disabled={!channel?.id || startingCall}
-          onClick={() => void startCall(true)}
-          className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
-        >
-          <Video size={22} />
-        </button>
+        {channel?.id && <ConversationTools key={channel.cid} />}
         <div className="ml-1 lg:hidden">
           <UserButton />
         </div>
