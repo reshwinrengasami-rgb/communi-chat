@@ -124,6 +124,12 @@ type CameraEffects = {
 };
 
 const callJoinWindowMs = 5 * 60 * 1000;
+// Stream's default of 15 seconds can run out while a closed app is still opening.
+const ringSettings = {
+  auto_cancel_timeout_ms: 45_000,
+  incoming_call_timeout_ms: 45_000,
+  missed_call_timeout_ms: 50_000,
+};
 
 async function searchPeople(search: string): Promise<Array<{ id: string; name?: string; image?: string }>> {
   const response = await fetch(`/api/people?q=${encodeURIComponent(search)}`, { cache: "no-store" });
@@ -1929,7 +1935,10 @@ function WorkspaceHeader({
         video: videoEnabled,
         data: {
           custom: { audioOnly: !videoEnabled },
-          ...(!videoEnabled ? { settings_override: { video: { camera_default_on: false } } } : {}),
+          settings_override: {
+            ring: ringSettings,
+            ...(!videoEnabled ? { video: { camera_default_on: false } } : {}),
+          },
           members: Object.keys(channel.state.members).map((id) => ({
             user_id: id,
           })),
