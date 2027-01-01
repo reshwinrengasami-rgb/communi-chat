@@ -12,10 +12,8 @@ import {
 import {
   ArrowLeft,
   Activity,
-  BarChart3,
   Camera,
   ChevronDown,
-  Film,
   Hash,
   Headphones,
   MessageCircle,
@@ -48,16 +46,17 @@ import {
 import { joinIncomingCall } from "@/lib/join-incoming-call";
 import { hangUp, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
 import { peopleSearchTerm } from "@/lib/people-search";
-import { pollUnavailableReason } from "@/lib/poll-availability";
 import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
-import { FireworksBackground, FireworksButton } from "@/components/holiday-features";
+import { FireworksBackground } from "@/components/holiday-features";
+import { gifAction } from "@/components/gif-action";
 import { ConversationTools } from "@/components/conversation-tools";
 import {
   Channel,
   ChannelList as StreamChannelList,
   Chat,
   ChannelListItemUI,
-  GlobalModal,
+  AttachmentSelector,
+  defaultAttachmentSelectorActionSet,
   MessageComposer,
   MessageList,
   Thread,
@@ -65,7 +64,6 @@ import {
   Window,
   type ChannelListItemUIProps,
   useChatContext,
-  useChannelStateContext,
 } from "stream-chat-react";
 import { EmojiPicker } from "stream-chat-react/emojis";
 import { StreamChat, type Channel as StreamChannel } from "stream-chat";
@@ -1040,6 +1038,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
           overrides={{
             EmojiPicker: () => <ChatEmojiPicker theme={theme} />,
             PollCreationDialog: SingleVotePollDialog,
+            AttachmentSelector: ChatAttachmentSelector,
           }}
         >
           <div
@@ -1126,6 +1125,12 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
   );
 }
 
+const attachmentActions = [...defaultAttachmentSelectorActionSet, gifAction];
+
+function ChatAttachmentSelector() {
+  return <AttachmentSelector attachmentSelectorActionSet={attachmentActions} />;
+}
+
 function SingleVotePollDialog({ close }: { close: () => void }) {
   const { channel, client } = useChatContext();
   const [question, setQuestion] = useState("");
@@ -1194,118 +1199,6 @@ function SingleVotePollDialog({ close }: { close: () => void }) {
         </button>
       </div>
     </form>
-  );
-}
-
-function PollButton() {
-  const { channel, channelCapabilities, channelConfig } = useChannelStateContext();
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-
-  function openPoll() {
-    const reason = pollUnavailableReason(channelConfig?.polls, channelCapabilities["send-poll"]);
-    setError(reason);
-    if (!reason) setOpen(true);
-  }
-
-  return (
-    <>
-      <button type="button" onClick={openPoll} aria-label="Create poll" title="Create poll"
-        className="mb-1 rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-emerald-400">
-        <BarChart3 size={20} />
-      </button>
-      {error && (
-        <div role="alert" className="absolute bottom-20 right-4 z-20 max-w-sm rounded-lg bg-slate-800 p-4 text-sm text-white shadow-lg">
-          {error} Reopen the conversation after changing Stream settings.
-          <button type="button" onClick={() => setError("")} className="ml-2 underline">Dismiss</button>
-        </div>
-      )}
-      <GlobalModal open={open} onClose={() => setOpen(false)} aria-label="Create poll">
-        {open && <SingleVotePollDialog key={channel.cid} close={() => setOpen(false)} />}
-      </GlobalModal>
-    </>
-  );
-}
-
-function GifButton() {
-  const { channel, channelConfig } = useChannelStateContext();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function sendGif(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const command = channelConfig?.commands?.find(({ name }) => name === "giphy");
-    if (!command) {
-      setError("GIFs are not enabled for this conversation's channel type in Stream.");
-      return;
-    }
-    if (channel.messageComposer.isCommandDisabled(command)) {
-      setError(
-        channel.messageComposer.getCommandDisabledReason(command) ??
-          "Your role does not have permission to send GIFs in this conversation.",
-      );
-      return;
-    }
-
-    setBusy(true);
-    setError("");
-    try {
-      const searchTerm = query.trim();
-      await channel.sendMessage({ text: searchTerm ? `/giphy ${searchTerm}` : "/giphy" });
-      setOpen(false);
-      setQuery("");
-    } catch (cause) {
-      console.error("Unable to send GIF", cause);
-      setError("Could not send the GIF. Check your connection and GIF permissions, then try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setError("");
-          setOpen(true);
-        }}
-        aria-label="Search GIFs"
-        title="Search GIFs"
-        className="mb-1 flex items-center gap-1 rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-emerald-400"
-      >
-        <Film size={20} />
-        <span className="text-xs font-semibold">GIF</span>
-      </button>
-      <GlobalModal open={open} onClose={() => setOpen(false)} aria-label="Search GIFs">
-        {open && (
-          <form onSubmit={sendGif} className="flex flex-col gap-3 rounded-xl bg-white p-5 text-slate-900">
-            <h2 className="text-lg font-semibold">Search GIFs</h2>
-            <p className="text-sm">Enter a search term, or leave it empty for a random GIF.</p>
-            <label className="text-sm">
-              Search
-              <input
-                autoFocus
-                className="mt-1 w-full rounded border p-2"
-                value={query}
-                maxLength={120}
-                onChange={(event) => setQuery(event.target.value)}
-                disabled={busy}
-              />
-            </label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
-              <button type="submit" disabled={busy} className="rounded bg-emerald-700 px-4 py-2 text-white">
-                {busy ? "Sending..." : "Send GIF"}
-              </button>
-            </div>
-          </form>
-        )}
-      </GlobalModal>
-    </>
   );
 }
 
@@ -1852,9 +1745,6 @@ function ChatWindow({
                   <div className="min-w-0 flex-[1_0_100%] sm:flex-1">
                     <MessageComposer focus />
                   </div>
-                  <PollButton key={`poll-${channel?.cid ?? ""}`} />
-                  <GifButton key={`gif-${channel?.cid ?? ""}`} />
-                  <FireworksButton key={`fireworks-${channel?.cid ?? ""}`} />
                 </div>
               </div>
             </div>
