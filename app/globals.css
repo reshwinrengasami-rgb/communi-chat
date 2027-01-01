@@ -203,23 +203,56 @@ input {
   position: absolute;
   z-index: 1;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  opacity: 0.35;
-  animation: fireworks-twinkle 2.5s ease-in-out infinite alternate;
 }
 
-.new-year-fireworks span { position: absolute; font-size: 4rem; }
-.new-year-fireworks span:nth-child(1) { top: 10%; left: 12%; }
-.new-year-fireworks span:nth-child(2) { top: 30%; right: 12%; }
-.new-year-fireworks span:nth-child(3) { bottom: 12%; left: 40%; }
+.firework-burst {
+  --firework-color: #fde68a;
+  --burst-size: 115px;
+  position: absolute;
+  width: var(--burst-size);
+  height: var(--burst-size);
+  opacity: 0.7;
+  transform: translate(-50%, -50%);
+  animation: firework-burst 3.6s ease-out infinite;
+}
 
-@keyframes fireworks-twinkle {
-  from { opacity: 0.15; }
-  to { opacity: 0.55; }
+.firework-burst--gold { top: 25%; left: 15%; }
+.firework-burst--mint { --firework-color: #6ee7b7; --burst-size: 140px; top: 42%; left: 83%; animation-delay: -1.2s; }
+.firework-burst--pink { --firework-color: #f9a8d4; --burst-size: 85px; top: 78%; left: 58%; animation-delay: -2.4s; }
+
+.firework-burst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--firework-color);
+  box-shadow: 0 0 7px 2px var(--firework-color);
+  transform: rotate(var(--spark-angle)) translateY(calc(var(--burst-size) / -2));
+}
+
+.firework-burst i::after {
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  width: 1px;
+  height: 12px;
+  background: linear-gradient(var(--firework-color), transparent);
+  content: "";
+}
+
+@keyframes firework-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.15); }
+  20% { opacity: 0.8; }
+  65% { opacity: 0.65; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .new-year-fireworks { animation: none; }
+  .firework-burst { opacity: 0.45; animation: none; }
 }
 
 .communichat-appearance .str-chat__message.str-chat__message--me .str-chat__message-bubble {

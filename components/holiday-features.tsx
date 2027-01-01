@@ -1,14 +1,24 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Sparkles } from "lucide-react";
 import { useChannelStateContext } from "stream-chat-react";
-import { holidayForDate, type Holiday } from "@/lib/holiday";
+import { holidayForDate, millisecondsUntilNextLocalMidnight, type Holiday } from "@/lib/holiday";
+
+const fireworks = ["gold", "mint", "pink"];
+const sparks = Array.from({ length: 12 }, (_, index) => index);
 
 function subscribeToHoliday(callback: () => void) {
+  let midnightTimer: number;
+  const checkMidnight = () => {
+    callback();
+    midnightTimer = window.setTimeout(checkMidnight, millisecondsUntilNextLocalMidnight(new Date()));
+  };
+  midnightTimer = window.setTimeout(checkMidnight, millisecondsUntilNextLocalMidnight(new Date()));
   const timer = window.setInterval(callback, 60000);
   window.addEventListener("focus", callback);
   return () => {
+    window.clearTimeout(midnightTimer);
     window.clearInterval(timer);
     window.removeEventListener("focus", callback);
   };
@@ -24,7 +34,17 @@ export function useHoliday(): Holiday | "loading" {
 
 export function FireworksBackground() {
   if (useHoliday() !== "new-year") return null;
-  return <div aria-hidden="true" className="new-year-fireworks"><span>🎆</span><span>🎇</span><span>✨</span></div>;
+  return (
+    <div aria-hidden="true" className="new-year-fireworks">
+      {fireworks.map((color) => (
+        <span key={color} className={`firework-burst firework-burst--${color}`}>
+          {sparks.map((spark) => (
+            <i key={spark} style={{ "--spark-angle": `${spark * 30}deg` } as CSSProperties} />
+          ))}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 export function FireworksButton() {
