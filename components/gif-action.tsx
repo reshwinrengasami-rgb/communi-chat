@@ -9,6 +9,7 @@ import {
   type AttachmentSelectorAction,
   type AttachmentSelectorActionProps,
 } from "stream-chat-react";
+import { sendGif } from "@/lib/send-gif";
 
 function GifIcon() {
   return <Film size={18} aria-hidden="true" />;
@@ -36,7 +37,7 @@ function GifDialog({ close }: { close: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function sendGif(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const command = channelConfig?.commands?.find(({ name }) => name === "giphy");
     if (!command) {
@@ -54,8 +55,12 @@ function GifDialog({ close }: { close: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await channel.sendMessage({ text: `/giphy ${query.trim()}`.trim() });
-      close();
+      if (await sendGif(channel, query)) {
+        close();
+      } else {
+        setError("No GIF found. Try different words.");
+        setBusy(false);
+      }
     } catch (cause) {
       console.error("Unable to send GIF", cause);
       setError("Could not send the GIF. Check your connection and try again.");
@@ -64,7 +69,7 @@ function GifDialog({ close }: { close: () => void }) {
   }
 
   return (
-    <form onSubmit={sendGif} className="flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-xl bg-white p-5 text-slate-900">
+    <form onSubmit={submit} className="flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-xl bg-white p-5 text-slate-900">
       <h2 className="text-lg font-semibold">Send a GIF</h2>
       <label className="text-sm">
         What kind of GIF? Leave empty for a random one.
