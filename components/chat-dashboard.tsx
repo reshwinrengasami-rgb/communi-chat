@@ -46,7 +46,7 @@ import {
 import { joinIncomingCall } from "@/lib/join-incoming-call";
 import { hangUp, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
 import { peopleSearchTerm } from "@/lib/people-search";
-import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
+import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
 import { gifAction } from "@/components/gif-action";
 import { ConversationTools } from "@/components/conversation-tools";
@@ -1052,6 +1052,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
             className="communichat-shell flex h-[100dvh] min-h-0 overflow-hidden"
           >
             <AppSidebar />
+            <AppearanceProvider userId={user.id}>
             <section className="flex min-h-0 min-w-0 flex-1">
               <ChannelRail
                 userId={user.id}
@@ -1066,12 +1067,9 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
                   setActiveCall(call);
                 }}
                 videoClient={videoClient}
-                theme={theme}
-                onToggleTheme={() =>
-                  saveTheme(theme === "dark" ? "light" : "dark")
-                }
               />
             </section>
+            </AppearanceProvider>
             {activeCall && videoClient && (
               <CallOverlay
                 call={activeCall}
@@ -1306,9 +1304,6 @@ function ChannelRail({
         >
           <Plus size={16} />
         </button>
-        <div className={channel?.id ? "hidden" : "block"}>
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-        </div>
         <div className="ml-1 md:hidden">
           <UserButton />
         </div>
@@ -1348,6 +1343,7 @@ function ChannelRail({
           }}
         >
           <StreamChannelList
+            setActiveChannelOnMount={false}
             filters={{
               type: "messaging",
               members: { $in: [userId] },
@@ -1379,9 +1375,11 @@ function ChannelRail({
           />
         </WithComponents>
       </div>
-      <div className="flex items-center justify-between border-t border-white/[0.06] px-3 py-3 text-[11px] text-slate-600">
+      <div className="border-t border-white/[0.06] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-[11px] text-slate-600">
         <span className="block">WinTech Companies</span>
-        <div className={channel?.id ? "hidden" : "flex items-center gap-1"}>
+        <div role="group" aria-label="App settings" className="mt-1 flex items-center justify-between">
+          <AppearanceSettings />
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <CallSoundToggle />
           <CallNotificationsToggle />
         </div>
@@ -1716,15 +1714,11 @@ function NewConversation({
 function ChatWindow({
   onStartCall,
   videoClient,
-  theme,
-  onToggleTheme,
 }: {
   onStartCall: (call: Call, warning?: string) => void;
   videoClient: StreamVideoClient;
-  theme: ColorTheme;
-  onToggleTheme: () => void;
 }) {
-  const { channel, client } = useChatContext();
+  const { channel } = useChatContext();
 
   return (
     <main
@@ -1734,12 +1728,10 @@ function ChatWindow({
     >
       <Channel>
         <Window>
-          <AppearanceProvider userId={client.userID ?? ""}>
+          <AppearanceSurface>
             <WorkspaceHeader
               onStartCall={onStartCall}
               videoClient={videoClient}
-              theme={theme}
-              onToggleTheme={onToggleTheme}
             />
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -1754,7 +1746,7 @@ function ChatWindow({
                 </div>
               </div>
             </div>
-          </AppearanceProvider>
+          </AppearanceSurface>
         </Window>
         <Thread />
       </Channel>
@@ -1765,13 +1757,9 @@ function ChatWindow({
 function WorkspaceHeader({
   onStartCall,
   videoClient,
-  theme,
-  onToggleTheme,
 }: {
   onStartCall: (call: Call, warning?: string) => void;
   videoClient: StreamVideoClient;
-  theme: ColorTheme;
-  onToggleTheme: () => void;
 }) {
   const { channel, client, setActiveChannel } = useChatContext();
   const [startingCall, setStartingCall] = useState(false);
@@ -2007,10 +1995,6 @@ function WorkspaceHeader({
       </div>
       <div className="communichat-header-actions flex min-w-0 flex-wrap justify-end items-center gap-0.5 sm:gap-1.5">
         {channel?.id && <ConversationTools key={channel.cid} />}
-        <AppearanceSettings />
-        <div className={channel?.id ? "block" : "hidden"}>
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-        </div>
         {isGroup && isGroupAdmin && (
           <div className="relative">
             <button
@@ -2070,9 +2054,6 @@ function WorkspaceHeader({
         >
           <Video size={22} />
         </button>
-        <span className="mx-1 h-5 w-px bg-white/10" />
-        <CallSoundToggle />
-        <CallNotificationsToggle />
         <div className="ml-1 lg:hidden">
           <UserButton />
         </div>

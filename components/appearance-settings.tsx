@@ -92,6 +92,18 @@ export function AppearanceProvider({ userId, children }: { userId: string; child
     setError("");
   }
 
+  return (
+    <AppearanceContext.Provider value={{ appearance, sync, ready, error, save }}>
+      {children}
+    </AppearanceContext.Provider>
+  );
+}
+
+/** Applies the chosen colors, photo and button size to the chat inside it. */
+export function AppearanceSurface({ children }: { children: ReactNode }) {
+  const context = useContext(AppearanceContext);
+  if (!context) throw new Error("The appearance surface requires an appearance provider.");
+  const { appearance } = context;
   const style = {
     "--communichat-bubble": appearance.bubbleColor,
     "--communichat-bubble-text": contrastTextColor(appearance.bubbleColor),
@@ -101,11 +113,9 @@ export function AppearanceProvider({ userId, children }: { userId: string; child
   } as CSSProperties;
 
   return (
-    <AppearanceContext.Provider value={{ appearance, sync, ready, error, save }}>
-      <div className="communichat-appearance flex h-full min-h-0 flex-col" style={style}>
-        {children}
-      </div>
-    </AppearanceContext.Provider>
+    <div className="communichat-appearance flex h-full min-h-0 flex-col" style={style}>
+      {children}
+    </div>
   );
 }
 

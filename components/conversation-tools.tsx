@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Pin, Search, X } from "lucide-react";
+import { MoreVertical, Pin, Search, X } from "lucide-react";
 import type { MessageResponse } from "stream-chat";
 import { useChannelActionContext, useChannelStateContext } from "stream-chat-react";
 
@@ -9,6 +9,7 @@ export function ConversationTools() {
   const { channel } = useChannelStateContext();
   const { jumpToMessage } = useChannelActionContext();
   const [mode, setMode] = useState<"search" | "pins" | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<MessageResponse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -75,9 +76,25 @@ export function ConversationTools() {
     <div className="relative flex items-center">
       <button
         type="button"
-        aria-label="Search messages"
-        title="Search messages"
+        aria-label="More options for this chat"
+        title="Search and pinned messages"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
         onClick={() => {
+          setMode(null);
+          setMenuOpen((open) => !open);
+        }}
+        className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"
+      >
+        <MoreVertical size={22} />
+      </button>
+      {menuOpen && (
+      <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border border-white/10 bg-[#171821] p-1.5 shadow-xl">
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setMenuOpen(false);
           requestId.current += 1;
           setMode("search");
           setLoading(false);
@@ -85,19 +102,25 @@ export function ConversationTools() {
           setSearched(false);
           setError("");
         }}
-        className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm text-slate-200 hover:bg-white/[0.06]"
       >
-        <Search size={20} />
+        <Search size={18} />
+        Search messages
       </button>
       <button
         type="button"
-        aria-label="Pinned messages"
-        title="Pinned messages"
-        onClick={() => void openPins()}
-        className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"
+        role="menuitem"
+        onClick={() => {
+          setMenuOpen(false);
+          void openPins();
+        }}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm text-slate-200 hover:bg-white/[0.06]"
       >
-        <Pin size={20} />
+        <Pin size={18} />
+        Pinned messages
       </button>
+      </div>
+      )}
       {mode && (
         <section
           aria-label={mode === "search" ? "Search messages" : "Pinned messages"}
