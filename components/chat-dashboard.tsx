@@ -27,6 +27,7 @@ import {
   Smile,
   Sun,
   Moon,
+  UserPlus,
   Users,
   Video,
   X,
@@ -49,6 +50,7 @@ import { peopleSearchTerm } from "@/lib/people-search";
 import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
 import { gifAction } from "@/components/gif-action";
+import { InvitePerson } from "@/components/invite-person";
 import { ConversationTools } from "@/components/conversation-tools";
 import {
   Channel,
@@ -1449,6 +1451,7 @@ function NewConversation({
     Array<{ id: string; name?: string; image?: string }>
   >([]);
   const [loading, setLoading] = useState(false);
+  const [searchedFor, setSearchedFor] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -1475,7 +1478,9 @@ function NewConversation({
       setError("");
       try {
         const result = await searchPeople(search);
-        if (active) setUsers(
+        if (!active) return;
+        setSearchedFor(search);
+        setUsers(
           result
             .filter((candidate) => candidate.id !== client.userID)
             .map((candidate) => ({
@@ -1564,6 +1569,9 @@ function NewConversation({
 
   if (!open) return null;
 
+  const typed = query.trim();
+  const missingEmail = typed === searchedFor && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed) ? typed : "";
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
@@ -1626,7 +1634,7 @@ function NewConversation({
             setError("");
             setQuery(event.target.value);
           }}
-          placeholder="Search contacts, or enter a full username"
+          placeholder="Search contacts, or enter a username or email"
           className="mt-5 h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm outline-none placeholder:text-slate-600 focus:border-emerald-500/50"
         />
         <div className="mt-3 max-h-64 overflow-y-auto">
@@ -1635,7 +1643,10 @@ function NewConversation({
               Searching…
             </p>
           )}
-          {!loading && users.length === 0 && !error && (
+          {!loading && users.length === 0 && !error && missingEmail && (
+            <InvitePerson key={missingEmail} email={missingEmail} />
+          )}
+          {!loading && users.length === 0 && !error && !missingEmail && (
             <p className="px-2 py-4 text-center text-xs text-slate-500">
               {!query.trim()
                 ? "No contacts yet. Enter someone’s full username or email to add them."
@@ -1690,7 +1701,9 @@ function NewConversation({
                   {selected ? "✓" : ""}
                 </span>
               ) : (
-                <MessageCircle size={15} className="text-slate-500" />
+                <span className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white">
+                  <UserPlus size={14} /> Chat
+                </span>
               )}
             </button>
             );
