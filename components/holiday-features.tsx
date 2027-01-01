@@ -3,24 +3,25 @@
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Sparkles } from "lucide-react";
 import { useChannelStateContext } from "stream-chat-react";
-import { holidayForDate, millisecondsUntilNextLocalMidnight, type Holiday } from "@/lib/holiday";
+import { holidayForDate, isNewYearFireworksTime, millisecondsUntilNextFireworksCheck, type Holiday } from "@/lib/holiday";
 
 const fireworks = ["gold", "mint", "pink"];
 const sparks = Array.from({ length: 12 }, (_, index) => index);
 
 function subscribeToHoliday(callback: () => void) {
-  let midnightTimer: number;
-  const checkMidnight = () => {
+  let timer: number;
+  const refresh = () => {
+    window.clearTimeout(timer);
     callback();
-    midnightTimer = window.setTimeout(checkMidnight, millisecondsUntilNextLocalMidnight(new Date()));
+    timer = window.setTimeout(refresh, millisecondsUntilNextFireworksCheck(new Date()));
   };
-  midnightTimer = window.setTimeout(checkMidnight, millisecondsUntilNextLocalMidnight(new Date()));
-  const timer = window.setInterval(callback, 60000);
-  window.addEventListener("focus", callback);
+  timer = window.setTimeout(refresh, millisecondsUntilNextFireworksCheck(new Date()));
+  const interval = window.setInterval(refresh, 60000);
+  window.addEventListener("focus", refresh);
   return () => {
-    window.clearTimeout(midnightTimer);
-    window.clearInterval(timer);
-    window.removeEventListener("focus", callback);
+    window.clearTimeout(timer);
+    window.clearInterval(interval);
+    window.removeEventListener("focus", refresh);
   };
 }
 
@@ -28,12 +29,17 @@ function getHoliday(): Holiday {
   return holidayForDate(new Date());
 }
 
+function getFireworksTime(): boolean {
+  return isNewYearFireworksTime(new Date());
+}
+
 export function useHoliday(): Holiday | "loading" {
   return useSyncExternalStore(subscribeToHoliday, getHoliday, () => "loading" as const);
 }
 
 export function FireworksBackground() {
-  if (useHoliday() !== "new-year") return null;
+  const active = useSyncExternalStore(subscribeToHoliday, getFireworksTime, () => false);
+  if (!active) return null;
   return (
     <div aria-hidden="true" className="new-year-fireworks">
       {fireworks.map((color) => (

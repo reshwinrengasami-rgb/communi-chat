@@ -53,7 +53,7 @@ Create a direct message or group channel from the **+** button in the conversati
 
 Use the message actions to edit or delete your messages, add reactions, or pin messages when Stream permissions allow. The conversation header has message search and a pinned-message list; each shows up to 25 results and can jump to a message. Search requires message search to be enabled for the Stream channel type.
 
-On December 31 and January 1 (in the visitor's local time), regular conversations show animated fireworks in the chat background and offer a button to send a New Year fireworks message. The fireworks stay still when reduced motion is enabled.
+Regular conversations offer a button to send a New Year fireworks message on December 31 and January 1. Animated fireworks appear in the chat background only for the first five minutes of January 1, starting at midnight in the visitor's local time. The fireworks stay still when reduced motion is enabled.
 
 ### Secret Santa
 
