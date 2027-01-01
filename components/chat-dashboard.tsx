@@ -77,6 +77,7 @@ import {
   StreamVideo,
   StreamVideoClient,
   PaginatedGridLayout,
+  ParticipantView,
   SpeakerLayout,
   hasScreenShare,
   CallingState,
@@ -2996,7 +2997,35 @@ function CallContent({
   );
 }
 
+// Phones only: the other person fills the stage and the local camera sits in a
+// corner. Until they join, the local camera fills the stage.
+function OneToOneLayout({ participants }: { participants: StreamVideoParticipant[] }) {
+  const main = participants.find((participant) => !participant.isLocalParticipant) ?? participants[0];
+
+  return (
+    <div className="one-to-one-call">
+      {participants.map((participant) =>
+        participant === main ? (
+          <ParticipantView
+            key={participant.sessionId}
+            participant={participant}
+            className="one-to-one-call__main"
+          />
+        ) : (
+          <ParticipantView
+            key={participant.sessionId}
+            participant={participant}
+            ParticipantViewUI={null}
+            className="one-to-one-call__preview"
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
 function CallStage({ call }: { call: Call }) {
+  const isMobile = useSyncExternalStore(subscribeToMobileDevice, isMobileDevice, () => false);
   const [participants, setParticipants] = useState<StreamVideoParticipant[]>(
     call.state.participants,
   );
@@ -3014,6 +3043,8 @@ function CallStage({ call }: { call: Call }) {
     <div className="h-full min-h-0 min-w-0 overflow-hidden rounded-2xl bg-[#090a0f]">
       {screenSharers.length > 0 ? (
         <SpeakerLayout participantsBarPosition="bottom" pageArrowsVisible />
+      ) : isMobile && participants.length > 0 && participants.length <= 2 ? (
+        <OneToOneLayout participants={participants} />
       ) : (
         <PaginatedGridLayout groupSize={4} pageArrowsVisible />
       )}
