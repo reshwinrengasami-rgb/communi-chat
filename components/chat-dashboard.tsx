@@ -49,6 +49,7 @@ import { peopleSearchTerm } from "@/lib/people-search";
 import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
 import { gifAction } from "@/components/gif-action";
+import { UsernameCapitals } from "@/components/username-capitals";
 import { chatImageSize } from "@/lib/chat-image-size";
 import { InvitePerson } from "@/components/invite-person";
 import { useClickAway } from "@/lib/use-click-away";
@@ -762,6 +763,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
     clerkUser?.imageUrl,
     clerkUser?.lastName,
     clerkUser?.username,
+    clerkUser?.unsafeMetadata.shownUsername,
     isClerkUserLoaded,
   ]);
 
@@ -1382,6 +1384,7 @@ function ChannelRail({
         <span className="block">WinTech Companies</span>
         <div role="group" aria-label="App settings" className="mt-1 flex items-center justify-between">
           <AppearanceSettings />
+          <UsernameCapitals />
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <CallSoundToggle />
           <CallNotificationsToggle />

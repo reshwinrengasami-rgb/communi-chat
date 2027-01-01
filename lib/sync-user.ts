@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/mongodb";
+import { shownUsername } from "@/lib/shown-username";
 import Settings from "@/models/Settings";
 import User from "@/models/User";
 
@@ -13,6 +14,8 @@ export type ClerkProfile = {
   first_name?: string | null;
   last_name?: string | null;
   username?: string | null;
+  unsafeMetadata?: unknown;
+  unsafe_metadata?: unknown;
   imageUrl?: string;
   image_url?: string;
 };
@@ -45,9 +48,9 @@ export async function syncClerkUser(profile: ClerkProfile) {
     {
       $set: {
         email: primaryEmail,
-        name: profile.username?.trim() || "CommuniChat user",
+        name: shownUsername(profile) || "CommuniChat user",
         imageUrl: profile.imageUrl ?? profile.image_url ?? "",
-        username: profile.username ?? "",
+        username: shownUsername(profile),
       },
     },
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },

@@ -2,6 +2,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { ChatDashboard } from "@/components/chat-dashboard";
 import { LandingPage } from "@/app/landing-page";
 import { ResumeSession } from "@/components/resume-session";
+import { shownUsername } from "@/lib/shown-username";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function HomePage() {
     <ChatDashboard
       user={{
         id: clerkUser.id,
-        name: clerkUser.username?.trim() || "CommuniChat user",
+        name: shownUsername(clerkUser) || "CommuniChat user",
         email,
         imageUrl: clerkUser.imageUrl,
       }}

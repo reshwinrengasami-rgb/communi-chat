@@ -1,6 +1,7 @@
 import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { StreamChat } from "stream-chat";
+import { shownUsername } from "@/lib/shown-username";
 import { syncClerkUser } from "@/lib/sync-user";
 
 export const runtime = "nodejs";
@@ -39,9 +40,9 @@ async function syncChannelMemberProfiles(
     await streamServer.upsertUsers(
       profiles.slice(index, index + 100).map((profile) => ({
         id: profile.id,
-        name: profile.username?.trim() || "CommuniChat user",
+        name: shownUsername(profile) || "CommuniChat user",
         image: profile.imageUrl,
-        username: profile.username ?? "",
+        username: shownUsername(profile),
       })),
     );
   }
@@ -79,16 +80,16 @@ export async function GET() {
       emailAddresses: email ? [{ emailAddress: email }] : [],
       firstName: clerkUser.firstName,
       lastName: clerkUser.lastName,
-      username: clerkUser.username,
+      username: shownUsername(clerkUser),
       imageUrl: clerkUser.imageUrl,
     });
 
     const streamServer = StreamChat.getInstance(apiKey, apiSecret);
     await streamServer.upsertUser({
       id: userId,
-      name: clerkUser.username?.trim() || "CommuniChat user",
+      name: shownUsername(clerkUser) || "CommuniChat user",
       image: clerkUser.imageUrl,
-      username: clerkUser.username ?? "",
+      username: shownUsername(clerkUser),
     });
     await syncChannelMemberProfiles(streamServer, userId);
 
@@ -97,9 +98,9 @@ export async function GET() {
       token: streamServer.createToken(userId),
       user: {
         id: userId,
-        name: clerkUser.username?.trim() || "CommuniChat user",
+        name: shownUsername(clerkUser) || "CommuniChat user",
         image: clerkUser.imageUrl,
-        username: clerkUser.username ?? "",
+        username: shownUsername(clerkUser),
       },
     });
   } catch (error) {
@@ -137,14 +138,14 @@ export async function POST() {
       clerkUser.primaryEmailAddress?.emailAddress ??
       clerkUser.emailAddresses[0]?.emailAddress ??
       "";
-    const name = clerkUser.username?.trim() || "CommuniChat user";
+    const name = shownUsername(clerkUser) || "CommuniChat user";
 
     await syncClerkUser({
       id: clerkUser.id,
       emailAddresses: email ? [{ emailAddress: email }] : [],
       firstName: clerkUser.firstName,
       lastName: clerkUser.lastName,
-      username: clerkUser.username,
+      username: shownUsername(clerkUser),
       imageUrl: clerkUser.imageUrl,
     });
 
@@ -153,7 +154,7 @@ export async function POST() {
       id: userId,
       name,
       image: clerkUser.imageUrl,
-      username: clerkUser.username ?? "",
+      username: shownUsername(clerkUser),
     });
     await syncChannelMemberProfiles(streamServer, userId);
 
