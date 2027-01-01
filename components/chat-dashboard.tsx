@@ -41,9 +41,12 @@ import {
   playMessageChime,
   showIncomingCallNotification,
   startCallRingtone,
+  startRingback,
   stopCallRingtone,
+  stopRingback,
 } from "@/components/call-sound-toggle";
 import { joinIncomingCall } from "@/lib/join-incoming-call";
+import { hangUp, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
 import { peopleSearchTerm } from "@/lib/people-search";
 import { pollUnavailableReason } from "@/lib/poll-availability";
 import { AppearanceProvider, AppearanceSettings } from "@/components/appearance-settings";
@@ -648,6 +651,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
   const [callNotice, setCallNotice] = useState("");
   const [loadError, setLoadError] = useState("");
   const openedNotificationCall = useRef<string | null>(null);
+  const [callRequest, setCallRequest] = useState(0);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -818,9 +822,24 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
           })
           .then(({ calls }) => {
             if (cancelled) return;
-            setRecoveredIncomingCall(
-              calls.find((call) => !call.isCreatedByMe) ?? null,
-            );
+            const found = recoverableCall(calls, credentials.user.id);
+            if (!found) return;
+            if (!found.alreadyAnswered) {
+              setRecoveredIncomingCall(found.call);
+              return;
+            }
+            // Already answered (the page reloaded): offer to return, don't ring again.
+            setPendingIncomingCall({
+              call: found.call,
+              participants: (found.call.state.session?.participants ?? [])
+                .filter(({ user: member }) => member.id !== credentials.user.id)
+                .map(({ user: member }) => ({
+                  id: member.id,
+                  name: member.name ?? "Teammate",
+                  image: member.image,
+                })),
+              expiresAt: Date.now() + callJoinWindowMs,
+            });
           })
           .catch((error: unknown) => {
             console.error("Unable to check for active incoming calls", error);
@@ -898,6 +917,50 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
   }, [chatClient]);
 
   useEffect(() => {
+    const call = recoveredIncomingCall;
+    if (!call) return;
+    const clear = () => {
+      setRecoveredIncomingCall((current) => (current === call ? null : current));
+      setAutoAcceptCallCid(null);
+    };
+    const unsubscribe = [
+      call.on("call.ended", clear),
+      call.on("call.session_ended", clear),
+    ];
+    const subscription = call.state.callingState$.subscribe((state) => {
+      if (state === CallingState.LEFT) clear();
+    });
+    return () => {
+      unsubscribe.forEach((stop) => stop());
+      subscription.unsubscribe();
+    };
+  }, [recoveredIncomingCall]);
+
+  // The Android app opens calls here instead of reloading the page, because a
+  // reload would drop a call that is already connected.
+  const activeCallCid = activeCall?.cid;
+  useEffect(() => {
+    const androidWindow = window as Window & {
+      communiChatOpenCall?: (callCid: string, accept: boolean) => void;
+      communiChatInCall?: boolean;
+    };
+    androidWindow.communiChatInCall = Boolean(activeCallCid);
+    androidWindow.communiChatOpenCall = (callCid, accept) => {
+      if (activeCallCid === callCid) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set("call", callCid);
+      if (accept) url.searchParams.set("acceptCall", "1");
+      else url.searchParams.delete("acceptCall");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      openedNotificationCall.current = null;
+      setCallRequest((request) => request + 1);
+    };
+    return () => {
+      delete androidWindow.communiChatOpenCall;
+    };
+  }, [activeCallCid]);
+
+  useEffect(() => {
     if (!videoClient) return;
     const url = new URL(window.location.href);
     const callCid = url.searchParams.get("call");
@@ -912,9 +975,13 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
       .then((call) => {
         if (cancelled) return;
         resolved = true;
-        setNotificationCallError("");
-        setAutoAcceptCallCid(shouldAccept ? callCid : null);
-        setRecoveredIncomingCall(call);
+        if (isCallOver(call)) {
+          setNotificationCallError("This call has already ended.");
+        } else {
+          setNotificationCallError("");
+          setAutoAcceptCallCid(shouldAccept ? callCid : null);
+          setRecoveredIncomingCall(call);
+        }
         url.searchParams.delete("call");
         url.searchParams.delete("acceptCall");
         window.history.replaceState(
@@ -938,7 +1005,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
         openedNotificationCall.current = null;
       }
     };
-  }, [videoClient]);
+  }, [videoClient, callRequest]);
 
   if (loadError) {
     return (
@@ -1013,6 +1080,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
             )}
             <IncomingCallPrompt
               recoveredCall={recoveredIncomingCall}
+              inCall={activeCall !== null}
               autoAcceptCallCid={autoAcceptCallCid}
               onDecline={(call, participants) => {
                 setAutoAcceptCallCid(null);
@@ -1498,8 +1566,9 @@ function NewConversation({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const search = peopleSearchTerm(query);
-    if (!search) {
+    // An empty search lists the people you already chat with.
+    const search = query.trim() ? peopleSearchTerm(query) : "";
+    if (search === null) {
       return () => {
         active = false;
       };
@@ -1610,7 +1679,7 @@ function NewConversation({
           <div>
             <h2 className="text-sm font-semibold">Start a conversation</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Find a teammate to message directly.
+              Pick a contact, or enter someone’s full username or email to add them.
             </p>
           </div>
           <button
@@ -1660,7 +1729,7 @@ function NewConversation({
             setError("");
             setQuery(event.target.value);
           }}
-          placeholder="Search by username…"
+          placeholder="Search contacts, or enter a full username"
           className="mt-5 h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm outline-none placeholder:text-slate-600 focus:border-emerald-500/50"
         />
         <div className="mt-3 max-h-64 overflow-y-auto">
@@ -1671,10 +1740,14 @@ function NewConversation({
           )}
           {!loading && users.length === 0 && !error && (
             <p className="px-2 py-4 text-center text-xs text-slate-500">
-              {peopleSearchTerm(query) ? "No people found." : "Enter at least 2 characters to search."}
+              {!query.trim()
+                ? "No contacts yet. Enter someone’s full username or email to add them."
+                : peopleSearchTerm(query)
+                  ? "No contact found. To add someone new, enter their full username or email."
+                  : "Enter at least 2 characters to search."}
             </p>
           )}
-          {query.trim() && users.map((candidate) => {
+          {users.map((candidate) => {
             const selected = selectedUsers.includes(candidate.id);
             return (
             <button
@@ -1775,8 +1848,8 @@ function ChatWindow({
                   <MessageList />
                   <FireworksBackground />
                 </div>
-                <div className="flex items-end gap-2 border-t border-white/[0.06] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
-                  <div className="min-w-0 flex-1">
+                <div className="communichat-composer-row flex flex-wrap items-end justify-end gap-x-2 border-t border-white/[0.06] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:flex-nowrap sm:px-5 sm:py-3">
+                  <div className="min-w-0 flex-[1_0_100%] sm:flex-1">
                     <MessageComposer focus />
                   </div>
                   <PollButton key={`poll-${channel?.cid ?? ""}`} />
@@ -2421,7 +2494,7 @@ function GroupMemberManager({
               setError("");
               setQuery(event.target.value);
             }}
-            placeholder="Search by username"
+            placeholder="Search contacts, or enter a full username"
             aria-label="Search people to add"
             className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm outline-none placeholder:text-slate-600 focus:border-emerald-500/50"
           />
@@ -2502,6 +2575,7 @@ function IncomingCallPrompt({
   onJoin,
   onDecline,
   recoveredCall,
+  inCall,
   autoAcceptCallCid,
 }: {
   onJoin: (call: Call, cameraWarning?: string) => void;
@@ -2510,16 +2584,19 @@ function IncomingCallPrompt({
     participants: PendingIncomingCall["participants"],
   ) => void;
   recoveredCall: Call | null;
+  inCall: boolean;
   autoAcceptCallCid: string | null;
 }) {
   const calls = useCalls();
-  const incomingCall =
-    recoveredCall ??
-    calls.find(
-      (call) =>
-        call.state.callingState === CallingState.RINGING && !call.isCreatedByMe,
-    ) ??
-    null;
+  // Never ring or prompt over a call that is already connected.
+  const incomingCall = inCall
+    ? null
+    : recoveredCall ??
+      calls.find(
+        (call) =>
+          call.state.callingState === CallingState.RINGING && !call.isCreatedByMe,
+      ) ??
+      null;
   const notifiedCallCid = useRef<string | null>(null);
   const notifyingCallCid = useRef<string | null>(null);
   const incomingCallCid = incomingCall?.cid;
@@ -2593,12 +2670,21 @@ function IncomingCallDialog({
     setBusy(true);
     setError("");
     try {
+      // A ringing call is accepted by join(); tell the caller and this user's
+      // other devices about calls recovered after a reload too.
+      const needsAccept = !call.ringing;
       const cameraWarning = await joinIncomingCall(call);
+      if (needsAccept) {
+        await call.accept().catch((cause: unknown) => {
+          console.error("Unable to mark the call as accepted", cause);
+        });
+      }
       onJoin(call, cameraWarning);
     } catch (cause) {
       console.error("Unable to join incoming call", cause);
-      setError("Could not join this call. Please try again.");
-      startCallRingtone();
+      setError(isCallOver(call)
+        ? "This call has already ended."
+        : "Could not join this call. Please try again.");
       setBusy(false);
     }
   }, [call, onJoin]);
@@ -2871,9 +2957,47 @@ function CallContent({
   const blockedAudio = useAutoplayBlockedSessionIds();
   const [audioError, setAudioError] = useState("");
 
+  const [ringState, setRingState] = useState<"ringing" | "declined" | "answered">(
+    call.isCreatedByMe && call.state.remoteParticipants.length === 0 ? "ringing" : "answered",
+  );
+
   useEffect(() => {
     if (callingState === "left") onClose();
   }, [callingState, onClose]);
+
+  useEffect(() => {
+    const isDirect = call.state.members.length <= 2;
+    let connected = false;
+    let alone: number | undefined;
+    const subscription = call.state.remoteParticipants$.subscribe((participants) => {
+      window.clearTimeout(alone);
+      if (participants.length > 0) {
+        connected = true;
+        setRingState("answered");
+      } else if (connected && isDirect) {
+        // The other person hung up. Allow time for a brief reconnect first.
+        alone = window.setTimeout(() => void hangUp(call), 15_000);
+      }
+    });
+    const stopRejected = call.on("call.rejected", () => {
+      if (isDirect) setRingState((state) => (state === "ringing" ? "declined" : state));
+    });
+    return () => {
+      window.clearTimeout(alone);
+      subscription.unsubscribe();
+      stopRejected();
+    };
+  }, [call]);
+
+  useEffect(() => {
+    if (ringState !== "ringing") return;
+    startRingback();
+    const timeout = window.setTimeout(stopRingback, 60_000);
+    return () => {
+      window.clearTimeout(timeout);
+      stopRingback();
+    };
+  }, [ringState]);
 
   useEffect(() => {
     let anotherParticipantJoined = call.state.remoteParticipants.length > 0;
@@ -2904,13 +3028,17 @@ function CallContent({
         <div>
           <p className="text-sm font-semibold">Communichat call</p>
           <p className="mt-1 text-xs text-slate-500">
-            {participantCount} participant{participantCount === 1 ? "" : "s"}
+            {ringState === "ringing"
+              ? "Ringing…"
+              : ringState === "declined"
+                ? "Call declined"
+                : `${participantCount} participant${participantCount === 1 ? "" : "s"}`}
           </p>
         </div>
         <button
           aria-label="Close call window"
           onClick={() => {
-            void call.leave();
+            void hangUp(call);
             onClose();
           }}
           className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
@@ -2946,7 +3074,7 @@ function CallContent({
         <CallControls
           theme={theme}
           onLeave={() => {
-            void call.leave();
+            void hangUp(call);
             onClose();
           }}
         />

@@ -327,6 +327,14 @@ input {
   }
 }
 
+/* The row already has padding; on phones give that width to the text box. */
+@media (max-width: 639px) {
+  .communichat-composer-row .str-chat__message-composer-container {
+    padding: 0;
+    border-top: 0;
+  }
+}
+
 /* One-to-one calls on phones. Two-class selectors override the Stream SDK's
    fixed 4:3 tiles regardless of stylesheet order. */
 .one-to-one-call {

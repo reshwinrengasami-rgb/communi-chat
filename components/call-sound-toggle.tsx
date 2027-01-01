@@ -23,7 +23,73 @@ const callSoundChangeEvent = "communichat:call-sound-change";
 const callSoundEnabledStorageKey = "communichat:call-sound-enabled";
 const customCallSoundStorageKey = "communichat:custom-call-sound";
 const customCallSoundNameStorageKey = "communichat:custom-call-sound-name";
-const maximumCallSoundSize = 50 * 1024;
+const maximumCallSoundSize = 2 * 1024 * 1024;
+const callToneStorageKey = "communichat:call-tone";
+type CallTone = { label: string; type: OscillatorType; notes: Array<[frequency: number, start: number, length: number]> };
+const callTones: Record<string, CallTone> = {
+  classic: { label: "Classic ring", type: "triangle", notes: [0, 0.1, 0.2, 0.3, 0.6, 0.7, 0.8, 0.9].map((start, index) => [index % 2 ? 1100 : 880, start, 0.1]) },
+  chime: { label: "Chime", type: "sine", notes: [[880, 0, 0.35], [660, 0.3, 0.5]] },
+  melody: { label: "Melody", type: "triangle", notes: [[659, 0, 0.18], [784, 0.18, 0.18], [988, 0.36, 0.18], [1319, 0.54, 0.4]] },
+  digital: { label: "Digital", type: "square", notes: [[1400, 0, 0.08], [1400, 0.14, 0.08], [1400, 0.28, 0.08], [1400, 0.7, 0.08], [1400, 0.84, 0.08]] },
+};
+let callTone = "classic";
+let ringbackInterval: number | null = null;
+let ringbackNodes: OscillatorNode[] = [];
+
+type AndroidSounds = {
+  startRingtone?: () => void;
+  stopRingtone?: () => void;
+  chooseRingtone?: () => void;
+  openMessageSoundSettings?: () => void;
+};
+
+/** In the Android app the phone plays the ringtone, at the phone's ring volume. */
+function androidSounds(): AndroidSounds | null {
+  const bridge = (window as Window & { AndroidBridge?: AndroidSounds }).AndroidBridge;
+  return bridge?.startRingtone ? bridge : null;
+}
+
+function playNotes(context: AudioContext, { type, notes }: CallTone, peak: number) {
+  return notes.map(([frequency, offset, length]) => {
+    const start = context.currentTime + offset;
+    const oscillator = context.createOscillator();
+    const volume = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    volume.gain.setValueAtTime(0.0001, start);
+    volume.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+    volume.gain.setValueAtTime(peak, start + length * 0.6);
+    volume.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    oscillator.connect(volume);
+    volume.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + length);
+    return oscillator;
+  });
+}
+
+function saveCallTone(tone: string) {
+  window.localStorage.setItem(callToneStorageKey, tone);
+  callTone = tone;
+}
+
+/** The ringing a caller hears while waiting for an answer. */
+export function startRingback() {
+  stopRingback();
+  const ring = async () => {
+    if (!(await prepareCallAudio()) || !callAudioContext || ringbackInterval === null) return;
+    ringbackNodes = playNotes(callAudioContext, { label: "", type: "sine", notes: [[440, 0, 2], [480, 0, 2]] }, 0.25);
+  };
+  ringbackInterval = window.setInterval(() => void ring(), 5000);
+  void ring();
+}
+
+export function stopRingback() {
+  if (ringbackInterval !== null) window.clearInterval(ringbackInterval);
+  ringbackInterval = null;
+  ringbackNodes.forEach((node) => node.stop());
+  ringbackNodes = [];
+}
 const callNotificationsStorageKey = "communichat:call-notifications-enabled";
 const callNotificationsChangeEvent = "communichat:call-notifications-change";
 const firebasePushStorageKey = "communichat:firebase-push";
@@ -115,6 +181,8 @@ function loadCallSoundPreferences() {
     window.localStorage.getItem(callSoundEnabledStorageKey) !== "disabled";
   customCallSound = window.localStorage.getItem(customCallSoundStorageKey);
   customCallSoundName = window.localStorage.getItem(customCallSoundNameStorageKey);
+  const savedTone = window.localStorage.getItem(callToneStorageKey);
+  if (savedTone && savedTone in callTones) callTone = savedTone;
   notifyCallSoundChanged();
 }
 
@@ -242,21 +310,7 @@ export async function playCallChime(force = false) {
   const audioContext = callAudioContext;
   if (!audioContext || audioContext.state !== "running") return;
 
-  const startAt = audioContext.currentTime;
-  [880, 660].forEach((frequency, index) => {
-    const start = startAt + index * 0.24;
-    const oscillator = audioContext.createOscillator();
-    const volume = audioContext.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    volume.gain.setValueAtTime(0.0001, start);
-    volume.gain.exponentialRampToValueAtTime(0.12, start + 0.025);
-    volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
-    oscillator.connect(volume);
-    volume.connect(audioContext.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.21);
-  });
+  playNotes(audioContext, callTones[callTone], callTones[callTone].type === "square" ? 0.25 : 0.6);
 }
 
 export async function playMessageChime() {
@@ -282,17 +336,17 @@ export function startCallRingtone() {
   stopCallRingtone();
   if (!callSoundEnabled) return stopCallRingtone;
 
+  const android = androidSounds();
+  if (android) {
+    android.startRingtone?.();
+    return stopCallRingtone;
+  }
+
   if (customCallSound) {
     const audio = new Audio(customCallSound);
-    audio.volume = 0.8;
+    audio.volume = 1;
+    audio.loop = true;
     activeCallAudio = audio;
-    audio.addEventListener(
-      "ended",
-      () => {
-        if (activeCallAudio === audio) activeCallAudio = null;
-      },
-      { once: true },
-    );
     void audio.play().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       console.error("Unable to play the selected incoming-call sound", error);
@@ -306,6 +360,7 @@ export function startCallRingtone() {
 }
 
 export function stopCallRingtone() {
+  androidSounds()?.stopRingtone?.();
   if (callRingtoneInterval !== null) {
     window.clearInterval(callRingtoneInterval);
     callRingtoneInterval = null;
@@ -367,6 +422,19 @@ export function CallSoundToggle() {
   const [error, setError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const android = settingsOpen ? androidSounds() : null;
+
+  async function selectTone(tone: string) {
+    setError("");
+    try {
+      saveCallTone(tone);
+      setCustomCallSound(null, null);
+      await playCallChime(true);
+    } catch (cause) {
+      console.error("Unable to save the call tone", cause);
+      setError("Could not save your tone in this browser.");
+    }
+  }
 
   useEffect(() => {
     loadCallSoundPreferences();
@@ -415,7 +483,7 @@ export function CallSoundToggle() {
       return;
     }
     if (file.size > maximumCallSoundSize) {
-      setError("Choose an audio file smaller than 50 KB.");
+      setError("Choose an audio file smaller than 2 MB.");
       return;
     }
 
@@ -488,12 +556,39 @@ export function CallSoundToggle() {
         <Music2 size={19} />
       </button>
       {settingsOpen && (
-        <div className="absolute right-0 top-full z-[70] mt-2 w-72 rounded-xl border border-white/10 bg-[#171821] p-3 text-slate-200 shadow-xl">
+        <div className="fixed bottom-20 left-4 z-[70] w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-white/10 bg-[#171821] p-3 text-slate-200 shadow-xl">
           <p className="text-xs font-semibold text-white">Incoming call sound</p>
           <p className="mt-1 text-[11px] leading-4 text-slate-400">
-            {customCallSoundName ?? "CommuniChat chime (default)"}
+            {android ? "Uses your phone’s ringtones" : customCallSoundName ?? callTones[callTone].label}
           </p>
-          <div className="mt-3 flex gap-2">
+          {android && (
+            <div className="mt-3 flex flex-col gap-2">
+              <button type="button" onClick={() => android.chooseRingtone?.()}
+                className="min-h-10 rounded-lg bg-emerald-500 px-3 text-xs font-semibold text-white hover:bg-emerald-400">
+                Choose ringtone
+              </button>
+              <button type="button" onClick={() => android.openMessageSoundSettings?.()}
+                className="min-h-10 rounded-lg bg-white/[0.06] px-3 text-xs font-medium hover:bg-white/10">
+                Message notification sound
+              </button>
+            </div>
+          )}
+          {!android && (
+            <div role="group" aria-label="Call tones" className="mt-3 grid grid-cols-2 gap-2">
+              {Object.entries(callTones).map(([id, tone]) => (
+                <button key={id} type="button" aria-pressed={!customCallSound && callTone === id}
+                  onClick={() => void selectTone(id)}
+                  className={`min-h-9 rounded-lg px-2 text-xs font-medium ${
+                    !customCallSound && callTone === id
+                      ? "bg-emerald-400/15 text-emerald-200"
+                      : "bg-white/[0.06] hover:bg-white/10"
+                  }`}>
+                  {tone.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={android ? "hidden" : "mt-3 flex gap-2"}>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -509,7 +604,7 @@ export function CallSoundToggle() {
               Preview
             </button>
           </div>
-          {customCallSound && (
+          {customCallSound && !android && (
             <button
               type="button"
               onClick={() => void resetSound()}
@@ -534,7 +629,7 @@ export function CallSoundToggle() {
       {error && (
         <p
           role="alert"
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-white/10 bg-[#171821] p-3 text-xs leading-5 text-slate-200 shadow-xl"
+          className="fixed bottom-20 left-4 z-[70] w-64 rounded-lg border border-white/10 bg-[#171821] p-3 text-xs leading-5 text-slate-200 shadow-xl"
         >
           {error}
         </p>
@@ -840,7 +935,7 @@ export function CallNotificationsToggle() {
       {error && (
         <p
           role="alert"
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-white/10 bg-[#171821] p-3 text-xs leading-5 text-slate-200 shadow-xl"
+          className="fixed bottom-20 left-4 z-[70] w-64 rounded-lg border border-white/10 bg-[#171821] p-3 text-xs leading-5 text-slate-200 shadow-xl"
         >
           {error}
         </p>
@@ -848,7 +943,7 @@ export function CallNotificationsToggle() {
       {message && (
         <p
           role="status"
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-emerald-400/20 bg-[#171821] p-3 text-xs leading-5 text-emerald-100 shadow-xl"
+          className="fixed bottom-20 left-4 z-[70] w-64 rounded-lg border border-emerald-400/20 bg-[#171821] p-3 text-xs leading-5 text-emerald-100 shadow-xl"
         >
           {message}
         </p>

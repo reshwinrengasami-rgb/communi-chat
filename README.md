@@ -55,9 +55,10 @@ Regular conversations offer a button to send a New Year fireworks message on Dec
 
 The old AI Santa chat has been removed. Its saved histories are **not** automatically deleted. After deploying this version so no old server can write new histories, back up the intended database if needed and explicitly select its `MONGODB_URI` in the environment. Then run `node scripts\delete-santa-history.mjs --confirm-delete-all-santa-history` once for that database. For a local `.env.local`, use `node --env-file=.env.local scripts\delete-santa-history.mjs --confirm-delete-all-santa-history`. This permanently deletes every old AI Santa conversation in the selected database and prints the number deleted; it does not delete Secret Santa exchanges. Run it separately for each database that needs cleanup.
 
-The people picker searches registered profiles through an authenticated server
-endpoint after at least two characters of a username are entered. It
-does not return email addresses or list users for an empty search. Search is
+The people picker lists the people a user already shares a conversation with and
+searches them by username. Anyone else is found only by entering their full
+username or email, so the member list cannot be browsed. It does not return email
+addresses. Search is
 limited to 30 requests per signed-in account per minute, with counters stored
 in MongoDB; database failures cause the search to fail rather than bypass the
 limit. This alone

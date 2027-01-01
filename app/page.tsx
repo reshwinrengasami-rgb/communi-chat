@@ -1,15 +1,22 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { ChatDashboard } from "@/components/chat-dashboard";
 import { LandingPage } from "@/app/landing-page";
+import { ResumeSession } from "@/components/resume-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const { userId } = await auth();
-  if (!userId) return <LandingPage />;
+  const landing = (
+    <>
+      <ResumeSession />
+      <LandingPage />
+    </>
+  );
+  if (!userId) return landing;
 
   const clerkUser = await currentUser();
-  if (!clerkUser) return <LandingPage />;
+  if (!clerkUser) return landing;
 
   const email =
     clerkUser.primaryEmailAddress?.emailAddress ??

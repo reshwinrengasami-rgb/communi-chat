@@ -1,7 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { peopleSearchPattern, peopleSearchTerm } from "@/lib/people-search";
+import { getContactIds } from "@/lib/contacts";
+import { peopleSearchFilter, peopleSearchTerm } from "@/lib/people-search";
 import User from "@/models/User";
 import SearchRateLimit from "@/models/SearchRateLimit";
 
@@ -10,8 +11,9 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const search = peopleSearchTerm(new URL(request.url).searchParams.get("q") ?? "");
-  if (!search) {
+  const query = new URL(request.url).searchParams.get("q") ?? "";
+  const search = peopleSearchTerm(query);
+  if (query.trim() && !search) {
     return NextResponse.json({ error: "Enter between 2 and 80 characters." }, { status: 400 });
   }
   try {
@@ -33,11 +35,9 @@ export async function GET(request: Request) {
         { status: 429, headers: { "Retry-After": String(Math.ceil((windowStart + windowMs - now) / 1000)) } },
       );
     }
-    const pattern = peopleSearchPattern(search);
-    const users = await User.find({
-      clerkId: { $ne: userId },
-      username: pattern,
-    }).select("clerkId username imageUrl").sort({ username: 1 }).limit(20)
+    const contactIds = await getContactIds(userId);
+    const users = await User.find(peopleSearchFilter(userId, contactIds, search))
+      .select("clerkId username imageUrl").sort({ username: 1 }).limit(search ? 20 : 200)
       .lean<Array<{ clerkId: string; username?: string; imageUrl?: string }>>();
     return NextResponse.json({
       users: users.map((user) => ({
