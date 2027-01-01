@@ -48,6 +48,7 @@ import { hangUp, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
 import { peopleSearchTerm } from "@/lib/people-search";
 import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
+import { ChatComposerActions } from "@/components/chat-camera";
 import { gifAction } from "@/components/gif-action";
 import { UsernameCapitals } from "@/components/username-capitals";
 import { chatImageSize } from "@/lib/chat-image-size";
@@ -1050,6 +1051,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
             EmojiPicker: () => <ChatEmojiPicker theme={theme} />,
             PollCreationDialog: SingleVotePollDialog,
             AttachmentSelector: ChatAttachmentSelector,
+            AdditionalMessageComposerActions: ChatComposerActions,
           }}
         >
           <div
