@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { CaseSensitive, X } from "lucide-react";
 import { shownUsername } from "@/lib/shown-username";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 export function UsernameCapitals() {
   const { user } = useUser();
@@ -30,6 +31,9 @@ function CapitalsDialog({ current, onClose }: { current: string; onClose: () => 
   const [name, setName] = useState(current);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  useBackToClose(true, () => {
+    if (!saving) onClose();
+  });
 
   function toggle(position: number) {
     setName((value) => Array.from(value, (letter, index) => {

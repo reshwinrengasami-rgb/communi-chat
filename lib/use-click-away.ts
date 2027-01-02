@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 /**
- * Closes an open menu when the user clicks anywhere outside it or presses Escape.
+ * Closes an open menu when the user clicks anywhere outside it, presses Escape or goes back.
  * Put the returned ref on the element that holds both the menu and its button.
  */
 export function useClickAway<T extends HTMLElement = HTMLDivElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null);
   const latestClose = useRef(close);
+  useBackToClose(open, close);
 
   useEffect(() => {
     latestClose.current = close;

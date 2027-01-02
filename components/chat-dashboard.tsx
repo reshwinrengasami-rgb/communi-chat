@@ -53,7 +53,9 @@ import { gifAction } from "@/components/gif-action";
 import { UsernameCapitals } from "@/components/username-capitals";
 import { chatImageSize } from "@/lib/chat-image-size";
 import { InvitePerson } from "@/components/invite-person";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import { useClickAway } from "@/lib/use-click-away";
+import { ChatBackButton, ThreadBackButton } from "@/components/chat-back-button";
 import { ConversationTools } from "@/components/conversation-tools";
 import {
   Channel,
@@ -1050,6 +1052,7 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
     <StreamVideo client={videoClient}>
       <Chat client={chatClient} theme={`str-chat__theme-${theme}`}>
         <OpenChannelFromNotification />
+        <ChatBackButton />
         <WithComponents
           overrides={{
             EmojiPicker: () => <ChatEmojiPicker theme={theme} />,
@@ -1351,6 +1354,7 @@ function ChannelRail({
           overrides={{
             LoadingErrorIndicator: ChannelListLoadError,
             ChannelListItemUI: CommuniChatChannelListItem,
+            ChannelListHeader: NoChannelListHeader,
           }}
         >
           <StreamChannelList
@@ -1403,6 +1407,11 @@ function ChannelRail({
   );
 }
 
+/** The Conversations label already names this list. */
+function NoChannelListHeader() {
+  return null;
+}
+
 function ChannelListLoadError({ error }: { error?: Error | null }) {
   return (
     <div role="alert" className="grid h-full place-items-center px-6 text-center">
@@ -1453,6 +1462,7 @@ function NewConversation({
 }) {
   const { client, setActiveChannel } = useChatContext();
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"direct" | "group">("direct");
   const [groupName, setGroupName] = useState("");
@@ -1772,6 +1782,7 @@ function ChatWindow({
           </AppearanceSurface>
         </Window>
         <Thread />
+        <ThreadBackButton />
       </Channel>
     </main>
   );
@@ -1811,6 +1822,9 @@ function WorkspaceHeader({
   const [renameName, setRenameName] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renaming, setRenaming] = useState(false);
+  useBackToClose(groupAction !== null, () => {
+    if (!renaming) setGroupAction(null);
+  });
   const [presenceRevision, setPresenceRevision] = useState(0);
   const [groupAccess, setGroupAccess] = useState<{
     channelId: string;
@@ -2882,6 +2896,8 @@ function CallContent({
     useParticipantCount,
     useAutoplayBlockedSessionIds,
   } = useCallStateHooks();
+  // Going back must not hang up, or close the chat behind the call.
+  useBackToClose(true, () => {});
   const callingState = useCallCallingState();
   const participantCount = useParticipantCount();
   const blockedAudio = useAutoplayBlockedSessionIds();

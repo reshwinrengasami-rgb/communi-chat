@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, SwitchCamera, X } from "lucide-react";
 import { AdditionalMessageComposerActions, useMessageComposerController } from "stream-chat-react";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 /** The buttons between the text box and Send: emoji, then camera. */
 export function ChatComposerActions() {
@@ -51,6 +52,7 @@ function CameraDialog({ onClose, onUse }: { onClose: () => void; onUse: (photo: 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  useBackToClose(true, onClose);
 
   useEffect(() => {
     let active = true;

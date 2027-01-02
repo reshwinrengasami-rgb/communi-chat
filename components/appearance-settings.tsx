@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Palette, X } from "lucide-react";
 import { contrastTextColor, defaultAppearance, isAppearance, type Appearance } from "@/lib/appearance";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 type AppearanceContextValue = {
   appearance: Appearance;
@@ -140,6 +141,9 @@ function AppearanceDialog({ context, onClose }: { context: AppearanceContextValu
   const [sync, setSync] = useState(context.sync);
   const [error, setError] = useState(context.error);
   const [saving, setSaving] = useState(false);
+  useBackToClose(true, () => {
+    if (!saving) onClose();
+  });
 
   function choosePhoto(file: File | undefined) {
     if (!file) return;
