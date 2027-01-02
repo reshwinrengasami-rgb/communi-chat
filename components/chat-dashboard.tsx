@@ -44,7 +44,7 @@ import {
   stopRingback,
 } from "@/components/call-sound-toggle";
 import { joinIncomingCall } from "@/lib/join-incoming-call";
-import { hangUp, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
+import { hangUp, hungUpEvent, isCallOver, recoverableCall } from "@/lib/call-lifecycle";
 import { peopleSearchTerm } from "@/lib/people-search";
 import { AppearanceProvider, AppearanceSettings, AppearanceSurface } from "@/components/appearance-settings";
 import { FireworksBackground } from "@/components/holiday-features";
@@ -936,6 +936,10 @@ export function ChatDashboard({ user }: { user: DashboardUser }) {
     const unsubscribe = [
       call.on("call.ended", clear),
       call.on("call.session_ended", clear),
+      call.on("call.rejected", (event) => {
+        // The caller gave up before this user answered.
+        if (event.user.id === call.state.createdBy?.id) clear();
+      }),
     ];
     const subscription = call.state.callingState$.subscribe((state) => {
       if (state === CallingState.LEFT) clear();
@@ -2729,6 +2733,12 @@ function DeclinedCallBanner({
     return () => window.clearInterval(interval);
   }, [onExpire, pendingCall.expiresAt]);
 
+  useEffect(() => {
+    return videoClient.on("call.ended", (event) => {
+      if (event.call_cid === pendingCall.call.cid) onExpire();
+    });
+  }, [onExpire, pendingCall.call.cid, videoClient]);
+
   async function rejoinCall() {
     setBusy(true);
     setError("");
@@ -2895,17 +2905,25 @@ function CallContent({
         connected = true;
         setRingState("answered");
       } else if (connected && isDirect) {
-        // The other person hung up. Allow time for a brief reconnect first.
-        alone = window.setTimeout(() => void hangUp(call), 15_000);
+        // A hang-up normally closes the call at once. This covers a lost
+        // connection, with time for a brief reconnect first.
+        alone = window.setTimeout(() => void hangUp(call), 8_000);
       }
     });
     const stopRejected = call.on("call.rejected", () => {
       if (isDirect) setRingState((state) => (state === "ringing" ? "declined" : state));
     });
+    const stopHungUp = call.on("custom", (event) => {
+      if (!isDirect || event.custom.type !== hungUpEvent || event.user.id === call.currentUserId) return;
+      void call.leave().catch((error: unknown) => {
+        console.warn("The call was already left", error);
+      });
+    });
     return () => {
       window.clearTimeout(alone);
       subscription.unsubscribe();
       stopRejected();
+      stopHungUp();
     };
   }, [call]);
 
