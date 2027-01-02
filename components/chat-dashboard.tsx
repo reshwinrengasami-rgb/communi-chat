@@ -1363,7 +1363,7 @@ function ChannelRail({
               type: "messaging",
               members: { $in: [userId] },
             }}
-            sort={{ created_at: -1 }}
+            sort={{ last_updated: -1 }}
             options={{ state: true, watch: true, presence: true }}
             channelRenderFilterFn={(channels) => {
               const query = searchQuery.trim().toLowerCase();
